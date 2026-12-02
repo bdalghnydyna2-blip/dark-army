@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>جيش الظلام — غرفة العمليات</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #131722;
+      --panel-2: #1a2030;
+      --text: #eef2ff;
+      --muted: #9aa4bf;
+      --accent: #e11d48;
+      --accent-2: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --border: #273046;
+    }
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+    h1, h2, h3 { margin-top: 0; }
+    .sub { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+    label { display: block; margin-bottom: 6px; font-size: 14px; color: var(--muted); }
+    input, select, textarea, button {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    button {
+      cursor: pointer;
+      background: var(--accent);
+      border: none;
+      font-weight: bold;
+    }
+    button.secondary { background: var(--panel-2); border: 1px solid var(--border); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .err { color: #fb7185; font-size: 13px; margin-bottom: 10px; min-height: 18px; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .badge.admin { border-color: var(--accent); color: #fda4af; }
+    .badge.member { border-color: var(--accent-2); color: #7dd3fc; }
+    .top-actions { display: flex; gap: 8px; width: auto; }
+    .top-actions button { width: auto; margin: 0; padding: 8px 14px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 18px;
+      background: #0f131c;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .tabs button { width: auto; margin: 0; padding: 8px 14px; background: var(--panel-2); border: 1px solid var(--border); }
+    .tabs button.active { background: var(--accent); border-color: var(--accent); }
+    .container { max-width: 920px; margin: 20px auto; padding: 0 16px 40px; }
+    .box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .alert-banner {
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid var(--warn);
+      color: #fde68a;
+    }
+    .locked-note {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(225, 29, 72, 0.14);
+      border: 1px solid rgba(225, 29, 72, 0.45);
+      color: #fecdd3;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .row-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      margin-bottom: 8px;
+    }
+    .row-item button { width: auto; margin: 0; padding: 6px 10px; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <!-- شاشة تسجيل الدخول -->
+  <section id="loginView" class="login-wrap">
+    <div class="card">
+      <h2>دخول جيش الظلام</h2>
+      <p class="sub">أدخل كلمة المرور الخاصة بالقائد أو العضو</p>
+      <label for="passInput">كلمة المرور</label>
+      <input id="passInput" type="password" placeholder="اكتب كلمة المرور هنا" autocomplete="off" />
+      <div id="loginError" class="err"></div>
+      <button id="loginBtn" type="button">دخول</button>
+    </div>
+  </section>
+
+  <!-- واجهة النظام الرئيسية -->
+  <section id="appView" class="hidden">
+    <header class="topbar">
+      <div>
+        <strong>غرفة عمليات جيش الظلام</strong>
+        <span id="roleBadge" class="badge"></span>
+      </div>
+      <div class="top-actions">
+        <button id="lockBtn" class="secondary" type="button">🔒 قفل</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button type="button" class="tab-btn active" data-tab="ops">غرفة العمليات</button>
+      <button type="button" class="tab-btn" data-tab="ranks">الرتب وإدارتها</button>
+      <button type="button" class="tab-btn" data-tab="archive">الأرشيف</button>
+      <button type="button" class="tab-btn" data-tab="files">الملفات</button>
+      <button type="button" class="tab-btn" data-tab="security">الأمن</button>
+    </nav>
+
+    <main class="container">
+      <div id="alertBanner" class="alert-banner hidden"></div>
+
+      <!-- غرفة العمليات -->
+      <div id="tab-ops" class="box tab-panel">
+        <h3>بث أمر أو رسالة مزامنة</h3>
+        <textarea id="msgInput" rows="3" placeholder="اكتب رسالة أو أمر للغرفة..."></textarea>
+        <button id="sendMsgBtn" type="button">إرسال ومزامنة</button>
+        <h4>سجل الرسائل المباشر</h4>
+        <div id="messagesList"></div>
+      </div>
+
+      <!-- الرتب وإدارتها -->
+      <div id="tab-ranks" class="box tab-panel hidden">
+        <h3>الرتب وإدارتها</h3>
+        <div id="ranksLockNotice" class="locked-note hidden">
+          صلاحيات إدارة الرتب مقفولة لحساب العضو — للقائد الأعلى فقط.
+        </div>
+        <div id="adminRankControls">
+          <label for="memberNameInput">اسم العضو</label>
+          <input id="memberNameInput" type="text" placeholder="مثال: عضو 1" />
+          <label for="rankSelect">الرتبة</label>
+          <select id="rankSelect">
+            <option value="عضو">عضو</option>
+            <option value="ملازم">ملازم</option>
+            <option value="قائد ميداني">قائد ميداني</option>
+            <option value="قائد أعلى">قائد أعلى</option>
+          </select>
+          <button id="assignRankBtn" type="button">منح / تحديث الرتبة</button>
+        </div>
+        <h4>قائمة الرتب الحالية</h4>
+        <div id="ranksList"></div>
+      </div>
+
+      <!-- الأرشيف -->
+      <div id="tab-archive" class="box tab-panel hidden">
+        <h3>الأرشيف</h3>
+        <div id="archiveList"></div>
+      </div>
+
+      <!-- الملفات -->
+      <div id="tab-files" class="box tab-panel hidden">
+        <h3>الملفات</h3>
+        <label for="fileTitleInput">عنوان ملف / تقرير</label>
+        <input id="fileTitleInput" type="text" placeholder="مثال: خطة الانتشار" />
+        <button id="addFileBtn" type="button">إضافة سجل ملف</button>
+        <div id="filesList"></div>
+      </div>
+
+      <!-- الأمن -->
+      <div id="tab-security" class="box tab-panel hidden">
+        <h3>الأمن والإنذار</h3>
+        <div id="secLockNotice" class="locked-note hidden">
+          إطلاق أو إيقاف حالة الإنذار متاح للقائد الأعلى فقط.
+        </div>
+        <div id="adminSecControls">
+          <button id="toggleAlertBtn" type="button">تفعيل / إيقاف حالة الإنذار</button>
+        </div>
+        <p id="alertStatusText">حالة الإنذار: متوقفة</p>
+      </div>
+    </main>
+  </section>
+
+  <script>
+    const PASSWORDS = {
+      admin: "Abdo1233",
+      member: "user1234"
+    };
+
+    const STORAGE_KEY = "dark_army_state_v1";
+    const SESSION_KEY = "dark_army_role_v1";
+    const channel = ("BroadcastChannel" in window) ? new BroadcastChannel("dark_army_sync") : null;
+
+    const defaultState = {
+      messages: [
+        { id: 1, sender: "النظام", text: "تم تهيئة غرفة عمليات جيش الظلام.", time: new Date().toLocaleTimeString("ar-EG") }
+      ],
+      ranks: [
+        { name: "القائد", rank: "قائد أعلى" }
+      ],
+      files: [
+        { id: 1, title: "دليل_العمليات_الأولي.txt" }
+      ],
+      alertActive: false
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...defaultState, ...JSON.parse(raw) } : structuredClone(defaultState);
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    let state = loadState();
+    let currentRole = sessionStorage.getItem(SESSION_KEY) || null;
+
+    function saveState(broadcast = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (broadcast && channel) {
+        channel.postMessage({ type: "STATE_UPDATE", state });
+      }
+      renderAll();
+    }
+
+    if (channel) {
+      channel.onmessage = (event) => {
+        if (event.data && event.data.type === "STATE_UPDATE") {
+          state = event.data.state;
+          renderAll();
+        }
+      };
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        state = JSON.parse(e.newValue);
+        renderAll();
+      }
+    });
+
+    const loginView = document.getElementById("loginView");
+    const appView = document.getElementById("appView");
+    const passInput = document.getElementById("passInput");
+    const loginError = document.getElementById("loginError");
+    const loginBtn = document.getElementById("loginBtn");
+    const lockBtn = document.getElementById("lockBtn");
+    const roleBadge = document.getElementById("roleBadge");
+
+    function handleLogin() {
+      const val = passInput.value.trim();
+      if (val === PASSWORDS.admin) {
+        currentRole = "admin";
+      } else if (val === PASSWORDS.member) {
+        currentRole = "member";
+      } else {
+        loginError.textContent = "كلمة المرور غير صحيحة.";
+        return;
+      }
+      loginError.textContent = "";
+      passInput.value = "";
+      sessionStorage.setItem(SESSION_KEY, currentRole);
+      syncViews();
+      renderAll();
+    }
+
+    function handleLock() {
+      currentRole = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      syncViews();
+    }
+
+    function syncViews() {
+      if (!currentRole) {
+        loginView.classList.remove("hidden");
+        appView.classList.add("hidden");
+      } else {
+        loginView.classList.add("hidden");
+        appView.classList.remove("hidden");
+      }
+    }
+
+    loginBtn.addEventListener("click", handleLogin);
+    passInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") handleLogin();
+    });
+    lockBtn.addEventListener("click", handleLock);
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("hidden", panel.id !== "tab-" + target);
+        });
+      });
+    });
+
+    document.getElementById("sendMsgBtn").addEventListener("click", () => {
+      const input = document.getElementById("msgInput");
+      const text = input.value.trim();
+      if (!text || !currentRole) return;
+      const sender = currentRole === "admin" ? "قائد أعلى" : "عضو";
+      state.messages.unshift({
+        id: Date.now(),
+        sender,
+        text,
+        time: new Date().toLocaleTimeString("ar-EG")
+      });
+      input.value = "";
+      saveState(true);
+    });
+
+    document.getElementById("assignRankBtn").addEventListener("click", () => {
+      if (currentRole !== "admin") return;
+      const nameInput = document.getElementById("memberNameInput");
+      const rankSelect = document.getElementById("rankSelect");
+      const name = nameInput.value.trim();
+      if (!name) return;
+      const existing = state.ranks.find((r) => r.name === name);
+      if (existing) {
+        existing.rank = rankSelect.value;
+      } else {
+        state.ranks.push({ name, rank: rankSelect.value });
+      }
+      nameInput.value = "";
+      saveState(true);
+    });
+
+    document.getElementById("addFileBtn").addEventListener("click", () => {
+      const titleInput = document.getElementById("fileTitleInput");
+      const title = titleInput.value.trim();
+      if (!title || !currentRole) return;
+      state.files.unshift({ id: Date.now(), title });
+      titleInput.value = "";
+      saveState(true);
+    });
+
+    document.getElementById("toggleAlertBtn").addEventListener("click", () => {
+      if (currentRole !== "admin") return;
+      state.alertActive = !state.alertActive;
+      saveState(true);
+    });
+
+    function renderAll() {
+      const isAdmin = currentRole === "admin";
+      roleBadge.textContent = isAdmin ? "قائد أعلى (صلاحيات كاملة)" : "عضو (صلاحيات مقفولة)";
+      roleBadge.className = "badge " + (isAdmin ? "admin" : "member");
+
+      document.getElementById("ranksLockNotice").classList.toggle("hidden", isAdmin);
+      document.getElementById("adminRankControls").classList.toggle("hidden", !isAdmin);
+
+      document.getElementById("secLockNotice").classList.toggle("hidden", isAdmin);
+      document.getElementById("adminSecControls").classList.toggle("hidden", !isAdmin);
+
+      const alertBanner = document.getElementById("alertBanner");
+      alertBanner.classList.toggle("hidden", !state.alertActive);
+      alertBanner.textContent = "⚠️ حالة الإنذار مفعّلة حالياً في غرفة العمليات.";
+      document.getElementById("alertStatusText").textContent =
+        "حالة الإنذار: " + (state.alertActive ? "مفعّلة" : "متوقفة");
+
+      const msgEl = document.getElementById("messagesList");
+      msgEl.innerHTML = state.messages.map((m) => `
+        <div class="row-item">
+          <div><strong>${m.sender}:</strong> ${m.text}</div>
+          <small>${m.time}</small>
+        </div>
+      `).join("");
+
+      const ranksEl = document.getElementById("ranksList");
+      ranksEl.innerHTML = state.ranks.map((r, idx) => `
+        <div class="row-item">
+          <div><strong>${r.name}</strong> — ${r.rank}</div>
+          ${isAdmin ? `<button type="button" class="secondary" onclick="removeRank(${idx})">حذف</button>` : ""}
+        </div>
+      `).join("");
+
+      const filesEl = document.getElementById("filesList");
+      filesEl.innerHTML = state.files.map((f) => `
+        <div class="row-item">
+          <div>📄 ${f.title}</div>
+        </div>
+      `).join("");
+
+      const archiveEl = document.getElementById("archiveList");
+      archiveEl.innerHTML = state.messages.length
+        ? state.messages.map((m) => `<div class="row-item"><div>[${m.time}] ${m.sender}: ${m.text}</div></div>`).join("")
+        : "<p>لا توجد عناصر في الأرشيف.</p>";
+    }
+
+    window.removeRank = function(idx) {
+      if (currentRole !== "admin") return;
+      state.ranks.splice(idx, 1);
+      saveState(true);
+    };
+
+    syncViews();
+    if (currentRole) renderAll();
+  </script>
+</body>
+</html>
