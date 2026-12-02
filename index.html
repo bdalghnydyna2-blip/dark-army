@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>جيش الظلام - نظام الأمن والعمليات</title>
+  <style>
+    :root {
+      --bg-main: #05070a;
+      --bg-panel: #0b0f15;
+      --bg-card: #111720;
+      --bg-input: #080c11;
+      --border-soft: #1d2836;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #00ff66;
+      --accent-soft: rgba(0, 255, 102, 0.15);
+      --accent-text: #041209;
+      --urgent: #f59e0b;
+      --secret: #ef4444;
+      --pin-bg: #1b1607;
+      --pin-border: #eab308;
+    }
+
+    body.color-crimson {
+      --accent: #ff3b5c;
+      --accent-soft: rgba(255, 59, 92, 0.16);
+      --accent-text: #1c0308;
+    }
+
+    body.color-radar {
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --accent-text: #04131c;
+    }
+
+    body.color-gold {
+      --accent: #ffb020;
+      --accent-soft: rgba(255, 176, 32, 0.16);
+      --accent-text: #180f00;
+    }
+
+    body.color-violet {
+      --accent: #a855f7;
+      --accent-soft: rgba(168, 85, 247, 0.16);
+      --accent-text: #140524;
+    }
+
+    @keyframes alarmPulse {
+      0%, 100% { box-shadow: inset 0 0 0 0 rgba(239, 68, 68, 0.1); }
+      50% { box-shadow: inset 0 0 55px 10px rgba(239, 68, 68, 0.55); }
+    }
+
+    body.alarm-active {
+      animation: alarmPulse 0.7s infinite;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      background-image: radial-gradient(circle at top, var(--accent-soft), transparent 55%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #14080b 0%, #05070a 75%);
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    #lockScreen.unlocked {
+      display: none;
+    }
+
+    .lock-card {
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-top: 3px solid var(--accent);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .lock-card.alert-state {
+      border-color: var(--secret);
+      border-top-color: var(--secret);
+    }
+
+    .lock-badge {
+      display: inline-block;
+      align-self: flex-start;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .lock-card.alert-state .lock-badge {
+      background-color: rgba(239, 68, 68, 0.22);
+      color: #fca5a5;
+    }
+
+    .lock-title {
+      font-size: 1.3rem;
+      font-weight: 900;
+    }
+
+    .lock-sub {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .intrusion-banner {
+      display: none;
+      background-color: rgba(239, 68, 68, 0.16);
+      border: 1px solid var(--secret);
+      color: #fecaca;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    .intrusion-banner.show {
+      display: block;
+    }
+
+    #appShell {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+    }
+
+    #appShell.visible {
+      display: flex;
+    }
+
+    header {
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .brand-title {
+      font-weight: 900;
+      font-size: 1.08rem;
+      color: var(--accent);
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .agent-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .agent-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+    }
+
+    .rank-badge {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.76rem;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .status-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .status-metrics strong {
+      color: var(--accent);
+    }
+
+    nav {
+      background-color: var(--bg-panel);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    nav button {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-soft);
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 700;
+      transition: 0.18s ease;
+    }
+
+    nav button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    nav button.active {
+      background-color: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .container {
+      flex: 1;
+      padding: 16px;
+      max-width: 940px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .page {
+      display: none;
+    }
+
+    .page.active {
+      display: block;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .card-subtitle {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      margin-top: 2px;
+    }
+
+    .ai-tip {
+      font-size: 0.76rem;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+
+    .surprise-box {
+      display: none;
+      background: linear-gradient(135deg, rgba(0, 255, 102, 0.14), rgba(56, 189, 248, 0.14));
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .surprise-box.show {
+      display: block;
+    }
+
+    .surprise-title {
+      font-weight: 900;
+      color: var(--accent);
+      margin-bottom: 6px;
+      font-size: 0.96rem;
+    }
+
+    .surprise-text {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: var(--text-main);
+    }
+
+    .pinned-box {
+      background-color: var(--pin-bg);
+      border: 1px solid var(--pin-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.88rem;
+    }
+
+    .pinned-title {
+      color: #facc15;
+      font-weight: 800;
+      font-size: 0.78rem;
+      margin-bottom: 3px;
+    }
+
+    .chat-box {
+      height: 320px;
+      overflow-y: auto;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .msg {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-right: 4px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+
+    .msg.urgent {
+      border-right-color: var(--urgent);
+      background-color: #1b150b;
+    }
+
+    .msg.top-secret {
+      border-right-color: var(--secret);
+      background-color: #1f0e10;
+    }
+
+    .msg.ai-msg {
+      border-right-color: #38bdf8;
+      background-color: #0d1822;
+    }
+
+    .msg-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.72rem;
+    }
+
+    .badge-normal {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .badge-urgent {
+      background-color: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+    }
+
+    .badge-top-secret {
+      background-color: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+    }
+
+    .badge-ai {
+      background-color: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+    }
+
+    .msg-body {
+      line-height: 1.55;
+      white-space: pre-line;
+    }
+
+    .msg-actions {
+      margin-top: 8px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .mini-btn {
+      background-color: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--border-soft);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .mini-btn.danger:hover {
+      border-color: var(--secret);
+      color: #f87171;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select,
+    textarea {
+      background-color: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .input-row input {
+      flex: 1;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: var(--accent-text);
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-danger {
+      background-color: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid var(--secret);
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .form-grid.two-cols {
+        grid-template-columns: 1fr 180px;
+      }
+      .form-grid.assign-cols {
+        grid-template-columns: 1fr 200px auto;
+      }
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .filter-row input {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .item-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item-card {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .item-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+    }
+
+    .item-tag {
+      font-size: 0.74rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .item-note {
+      font-size: 0.87rem;
+      color: #cbd5e1;
+      line-height: 1.5;
+      margin-bottom: 8px;
+    }
+
+    .item-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .ranks-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .ranks-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .rank-card {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .rank-card.leader {
+      border: 1.5px solid var(--accent);
+      background-color: var(--bg-card);
+    }
+
+    .rank-name {
+      font-weight: 800;
+      font-size: 0.98rem;
+      margin-bottom: 6px;
+    }
+
+    .rank-desc {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .section-divider-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 14px 0 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 18px;
+      width: 100%;
+      max-width: 430px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .field-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .color-swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .swatch-btn {
+      border: 1px solid var(--border-soft);
+      background-color: var(--bg-input);
+      color: var(--text-main);
+      padding: 7px 11px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .swatch-btn.active {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="lockScreen">
+    <div id="lockCard" class="lock-card">
+      <span id="lockBadge" class="lock-badge">🛡️ بوابة الأمن - جيش الظلام</span>
+      <div class="lock-title">تسجيل الدخول</div>
+      <div class="lock-sub">اكتب أي اسم لليوزر نيم وأدخل الباسورد للدخول.</div>
+
+      <div id="intrusionBanner" class="intrusion-banner">
+        🚨 إنذار هجوم ودخول غير مصرح! تم تسجيل محاولة دخول خاطئة.
+      </div>
+
+      <div>
+        <label class="field-label" for="loginUser">اليوزر نيم</label>
+        <input id="loginUser" type="text" style="width: 100%;" autocomplete="off" />
+      </div>
+
+      <div>
+        <label class="field-label" for="loginPass">الباسورد</label>
+        <input
+          id="loginPass"
+          type="password"
+          style="width: 100%;"
+          autocomplete="off"
+          onkeydown="if(event.key==='Enter') attemptLogin()"
+        />
+      </div>
+
+      <button class="btn-primary" onclick="attemptLogin()">🔓 دخول النظام</button>
+    </div>
+  </div>
+
+  <div id="appShell">
+    <header>
+      <div class="top-bar">
+        <div class="brand-wrap">
+          <span class="brand-dot"></span>
+          <div>
+            <div class="brand-title" id="armyTitle">جيش الظلام</div>
+            <div class="brand-sub">نظام الأمن والعمليات والمراسلة</div>
+          </div>
+        </div>
+
+        <div class="agent-controls">
+          <div class="agent-pill">
+            <span id="agentName">قائد الظلام</span>
+            <span class="rank-badge" id="agentRank">القائد الأعلى</span>
+          </div>
+          <button class="btn-secondary" onclick="triggerSurprise()">🎁 مفاجأة</button>
+          <button class="btn-secondary" onclick="openCustomizeModal()">🎨 الاسم واللون</button>
+          <button class="btn-danger" onclick="lockSystem()">🔒 قفل</button>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <span>الأمن: <strong id="securityStatus">مؤمّن بالكامل</strong></span>
+        <div class="status-metrics">
+          <span>الرسائل: <strong id="countMessages">0</strong></span>
+          <span>الأعضاء: <strong id="countMembers">0</strong></span>
+          <span>الأرشيف: <strong id="countArchive">0</strong></span>
+          <span>الملفات: <strong id="countFiles">0</strong></span>
+          <span>محاولات الهجوم: <strong id="countIntrusions">0</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <nav>
+      <button id="tab-chat" class="active" onclick="openTab('chat')">💬 غرفة العمليات</button>
+      <button id="tab-ranks" onclick="openTab('ranks')">🎖️ الرتب وإدارتها</button>
+      <button id="tab-security" onclick="openTab('security')">🚨 الأمن والإنذار</button>
+      <button id="tab-archive" onclick="openTab('archive')">📁 الأرشيف</button>
+      <button id="tab-files" onclick="openTab('files')">📂 الملفات</button>
+    </nav>
+
+    <main class="container">
+      <section id="page-chat" class="page active">
+        <div id="surpriseBox" class="surprise-box">
+          <div class="surprise-title">🎁 مفاجأة جيش الظلام السرية!</div>
+          <div id="surpriseText" class="surprise-text"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">💬 غرفة عمليات جيش الظلام</div>
+              <div class="card-subtitle">مراسلة مباشرة + مساعد ذكي محلي مجاني</div>
+            </div>
+            <div class="ai-tip">جرّب: @ai حالة | @ai خطة | @ai أمن</div>
+          </div>
+
+          <div id="pinnedBox" class="pinned-box" style="display: none;">
+            <div>
+              <div class="pinned-title">📌 رسالة مثبتة</div>
+              <div id="pinnedContent"></div>
+            </div>
+            <button class="mini-btn" onclick="unpinMessage()">إلغاء التثبيت</button>
+          </div>
+
+          <div id="chatBox" class="chat-box"></div>
+
+          <div class="controls-row">
+            <select id="msgSecrecy">
+              <option value="normal">السرية: عادي</option>
+              <option value="urgent">السرية: عاجل</option>
+              <option value="top-secret">السرية: سري للغاية</option>
+            </select>
+            <button class="btn-secondary" onclick="quickAskAI('@ai حالة')">⚡ حالة الجيش</button>
+            <button class="btn-secondary" onclick="clearChat()">مسح الشاشة محلياً</button>
+          </div>
+
+          <div class="input-row">
+            <input
+              id="chatInput"
+              type="text"
+              placeholder="اكتب رسالتك أو ابدأ بـ @ai أو مساعد: ..."
+              onkeydown="if(event.key==='Enter') handleSendChat()"
+            />
+            <button class="btn-primary" onclick="handleSendChat()">إرسال</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-ranks" class="page">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🎖️ الرتب وإدارة أعضاء جيش الظلام</div>
+              <div class="card-subtitle">امنح رتبة لأي عضو أو حدّث الرتب في أي وقت</div>
+            </div>
+          </div>
+
+          <div class="ranks-grid">
+            <div class="rank-card leader">
+              <div class="rank-name">👑 القائد الأعلى</div>
+              <div class="rank-desc">قيادة جيش الظلام بالكامل، منح الرتب، وإصدار الأوامر.</div>
+            </div>
+            <div class="rank-card">
+              <div class="rank-name">🕵️ قائد الميدان</div>
+              <div class="rank-desc">تنسيق العمليات والرسائل العاجلة مع الفرق.</div>
+            </div>
+            <div class="rank-card">
+              <div class="rank-name">🗂️ أمين الأرشيف</div>
+              <div class="rank-desc">مراجعة وتنظيم السجلات والملفات السرية.</div>
+            </div>
+            <div class="rank-card">
+              <div class="rank-name">⚡ عميل نشط</div>
+              <div class="rank-desc">المشاركة في غرفة العمليات وتنفيذ المهام.</div>
+            </div>
+          </div>
+
+          <div class="section-divider-title">➕ إعطاء أو تعديل رتبة عضو</div>
+
+          <div class="form-grid assign-cols">
+            <input id="memberNameInput" type="text" placeholder="اكتب اسم العضو..." />
+            <select id="memberRankSelect">
+              <option value="القائد الأعلى">👑 القائد الأعلى</option>
+              <option value="قائد الميدان">🕵️ قائد الميدان</option>
+              <option value="أمين الأرشيف">🗂️ أمين الأرشيف</option>
+              <option value="عميل نشط" selected>⚡ عميل نشط</option>
+            </select>
+            <button class="btn-primary" onclick="assignMemberRank()">حفظ الرتبة</button>
+          </div>
+
+          <div class="section-divider-title">📋 قائمة الأعضاء والرتب</div>
+          <ul id="membersList" class="item-list"></ul>
+        </div>
+      </section>
+
+      <section id="page-security" class="page">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🚨 مركز الأمن والإنذار المبكر</div>
+              <div class="card-subtitle">متابعة محاولات الدخول والإنذار عند الهجوم</div>
+            </div>
+          </div>
+
+          <div class="controls-row">
+            <button class="btn-danger" onclick="triggerManualAlarm()">🚨 إطلاق إنذار هجوم</button>
+            <button class="btn-secondary" onclick="stopAlarm()">🔕 إيقاف الإنذار</button>
+            <button class="btn-secondary" onclick="clearSecurityLogs()">مسح سجل التنبيهات</button>
+          </div>
+
+          <ul id="securityList" class="item-list"></ul>
+        </div>
+      </section>
+
+      <section id="page-archive" class="page">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📁 أرشيف جيش الظلام</div>
+              <div class="card-subtitle">حفظ وتصفية السجلات والعمليات</div>
+            </div>
+          </div>
+
+          <div class="form-grid two-cols">
+            <input id="archiveTitle" type="text" placeholder="عنوان السجل أو العملية..." />
+            <select id="archiveType">
+              <option value="وثيقة">وثيقة</option>
+              <option value="تقرير">تقرير</option>
+              <option value="أمر">أمر</option>
+            </select>
+          </div>
+
+          <div class="form-grid">
+            <textarea id="archiveNote" rows="2" placeholder="تفاصيل أو ملاحظات السجل..."></textarea>
+            <div>
+              <button class="btn-primary" onclick="addArchive()">حفظ في الأرشيف</button>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <input id="archiveSearch" type="text" placeholder="ابحث في الأرشيف..." oninput="renderArchive()" />
+            <select id="archiveFilter" onchange="renderArchive()">
+              <option value="ALL">كل الأنواع</option>
+              <option value="وثيقة">وثيقة</option>
+              <option value="تقرير">تقرير</option>
+              <option value="أمر">أمر</option>
+            </select>
+          </div>
+
+          <ul id="archiveList" class="item-list"></ul>
+        </div>
+      </section>
+
+      <section id="page-files" class="page">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📂 ملفات ومستندات جيش الظلام</div>
+              <div class="card-subtitle">تنظيم المستندات والملفات حسب التصنيف</div>
+            </div>
+          </div>
+
+          <div class="form-grid two-cols">
+            <input id="fileName" type="text" placeholder="اسم الملف (مثال: خطة_جيش_الظلام.txt)..." />
+            <select id="fileType">
+              <option value="وثيقة">وثيقة</option>
+              <option value="تقرير">تقرير</option>
+              <option value="أمر">أمر</option>
+            </select>
+          </div>
+
+          <div class="form-grid">
+            <input id="fileNote" type="text" placeholder="وصف مختصر للملف..." />
+            <div>
+              <button class="btn-primary" onclick="addFile()">إضافة ملف</button>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <input id="fileSearch" type="text" placeholder="ابحث عن ملف..." oninput="renderFiles()" />
+            <select id="fileFilter" onchange="renderFiles()">
+              <option value="ALL">كل التصنيفات</option>
+              <option value="وثيقة">وثيقة</option>
+              <option value="تقرير">تقرير</option>
+              <option value="أمر">أمر</option>
+            </select>
+          </div>
+
+          <ul id="filesList" class="item-list"></ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="customizeModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-title">🎨 تخصيص الاسم واللون</div>
+
+      <div>
+        <label class="field-label" for="inputArmyName">اسم الجيش / العنوان الرئيسي</label>
+        <input id="inputArmyName" type="text" style="width: 100%;" placeholder="مثال: جيش الظلام" />
+      </div>
+
+      <div>
+        <label class="field-label" for="inputAgentName">اسمك الرمزي</label>
+        <input id="inputAgentName" type="text" style="width: 100%;" placeholder="اكتب اسمك هنا" />
+      </div>
+
+      <div>
+        <label class="field-label" for="inputAgentRank">الرتبة</label>
+        <input id="inputAgentRank" type="text" style="width: 100%;" placeholder="مثال: القائد الأعلى" />
+      </div>
+
+      <div>
+        <span class="field-label">اختر لون الجيش</span>
+        <div class="color-swatches" id="colorSwatches">
+          <button type="button" class="swatch-btn" data-color="" onclick="selectColor('')">🟢 أخضر ظلام</button>
+          <button type="button" class="swatch-btn" data-color="color-crimson" onclick="selectColor('color-crimson')">🔴 أحمر قرمزي</button>
+          <button type="button" class="swatch-btn" data-color="color-radar" onclick="selectColor('color-radar')">🔵 أزرق رادار</button>
+          <button type="button" class="swatch-btn" data-color="color-gold" onclick="selectColor('color-gold')">🟡 ذهبي</button>
+          <button type="button" class="swatch-btn" data-color="color-violet" onclick="selectColor('color-violet')">🟣 بنفسجي</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="closeCustomizeModal()">إلغاء</button>
+        <button type="button" class="btn-primary" onclick="saveCustomizeModal()">حفظ التغييرات</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AUTH_PASS = "abde1234";
+
+    const KEYS = {
+      brand: "dark_army_sec_v3_brand",
+      agent: "dark_army_sec_v3_agent",
+      color: "dark_army_sec_v3_color",
+      messages: "dark_army_sec_v3_messages",
+      pinned: "dark_army_sec_v3_pinned",
+      archive: "dark_army_sec_v3_archive",
+      files: "dark_army_sec_v3_files",
+      members: "dark_army_sec_v3_members",
+      securityLogs: "dark_army_sec_v3_security_logs",
+      intrusions: "dark_army_sec_v3_intrusions",
+      unlocked: "dark_army_sec_v3_unlocked"
+    };
+
+    let brandName = localStorage.getItem(KEYS.brand) || "جيش الظلام";
+    let selectedColor = localStorage.getItem(KEYS.color) || "";
+    let intrusionCount = Number(localStorage.getItem(KEYS.intrusions) || "0");
+    let alarmInterval = null;
+
+    let agent = JSON.parse(localStorage.getItem(KEYS.agent) || "null") || {
+      name: "قائد الظلام",
+      rank: "القائد الأعلى"
+    };
+
+    let members = JSON.parse(localStorage.getItem(KEYS.members) || "null") || [
+      { name: "قائد الظلام", rank: "القائد الأعلى", updated: getNowDate() }
+    ];
+
+    let messages = JSON.parse(localStorage.getItem(KEYS.messages) || "null") || [
+      {
+        sender: "النظام الأمني",
+        rank: "القائد الأعلى",
+        secrecy: "top-secret",
+        isAI: false,
+        text: "تم تفعيل درع جيش الظلام بنجاح. اكتب @ai متبوعاً بأمرك أو اضغط زر المفاجأة.",
+        time: "الآن"
+      }
+    ];
+
+    let pinned = localStorage.getItem(KEYS.pinned) || "";
+
+    let archive = JSON.parse(localStorage.getItem(KEYS.archive) || "null") || [
+      {
+        title: "تفعيل بوابة الأمن وإدارة الرتب",
+        type: "أمر",
+        note: "تأمين الدخول بالباسوورد وإضافة نظام إدارة رتب الأعضاء.",
+        date: getNowDate()
+      }
+    ];
+
+    let files = JSON.parse(localStorage.getItem(KEYS.files) || "null") || [
+      {
+        name: "بروتوكول_الأمن_والرتب.txt",
+        type: "وثيقة",
+        note: "قواعد توزيع الرتب وصلاحيات الأعضاء داخل جيش الظلام.",
+        date: getNowDate()
+      }
+    ];
+
+    let securityLogs = JSON.parse(localStorage.getItem(KEYS.securityLogs) || "null") || [
+      {
+        title: "بدء مراقبة النظام",
+        note: "جدار الحماية نشط ومستعد لرصد أي دخول.",
+        time: getNowTime()
+      }
+    ];
+
+    const SURPRISES = [
+      "⚡ مفاجأة غرفة الظلام: تم فتح قناة قيادة سرية مزدوجة وتأكيد جاهزية جميع الوحدات!",
+      "🔥 مفاجأة القائد: تم ترقية مستوى التشفير إلى الدرجة القصوى داخل جيش الظلام!",
+      "🕵️ مفاجأة الرادار: تم رصد حركة نشطة في القطاع الشرقي — راجع الأوامر في غرفة العمليات!"
+    ];
+
+    function getNowDate() {
+      return new Date().toLocaleDateString("ar-EG");
+    }
+
+    function getNowTime() {
+      return new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function ensureMemberExists(name, rank) {
+      const idx = members.findIndex((m) => m.name.toLowerCase() === name.toLowerCase());
+      if (idx >= 0) {
+        members[idx].rank = rank;
+        members[idx].updated = getNowDate();
+      } else {
+        members.unshift({ name, rank, updated: getNowDate() });
+      }
+    }
+
+    function assignMemberRank() {
+      const nameEl = document.getElementById("memberNameInput");
+      const rankEl = document.getElementById("memberRankSelect");
+      const name = nameEl.value.trim();
+      const rank = rankEl.value;
+      if (!name) return;
+
+      ensureMemberExists(name, rank);
+      if (agent.name.toLowerCase() === name.toLowerCase()) {
+        agent.rank = rank;
+        updateHeaderUI();
+      }
+
+      nameEl.value = "";
+      renderMembers();
+      saveAll();
+    }
+
+    function activateMemberIdentity(index) {
+      const target = members[index];
+      if (!target) return;
+      agent.name = target.name;
+      agent.rank = target.rank;
+      updateHeaderUI();
+      saveAll();
+    }
+
+    function deleteMember(index) {
+      members.splice(index, 1);
+      renderMembers();
+      saveAll();
+    }
+
+    function renderMembers() {
+      const list = document.getElementById("membersList");
+      if (!list) return;
+      list.innerHTML = "";
+
+      if (!members.length) {
+        list.innerHTML = `<li class="item-card"><div class="item-note">لا يوجد أعضاء مسجلون بعد. أضف عضواً بالأعلى.</div></li>`;
+        return;
+      }
+
+      members.forEach((m, idx) => {
+        const li = document.createElement("li");
+        li.className = "item-card";
+        li.innerHTML = `
+          <div class="item-top">
+            <span class="item-title">🎖️ ${escapeHtml(m.name)}</span>
+            <span class="item-tag">${escapeHtml(m.rank)}</span>
+          </div>
+          <div class="item-footer">
+            <span>آخر تحديث: ${escapeHtml(m.updated || "")}</span>
+            <div class="item-actions">
+              <button class="mini-btn" onclick="activateMemberIdentity(${idx})">تفعيل كاسمي</button>
+              <button class="mini-btn danger" onclick="deleteMember(${idx})">حذف</button>
+            </div>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    function playAlarmBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(780, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } catch (_) {}
+    }
+
+    function startAlarm() {
+      document.body.classList.add("alarm-active");
+      document.getElementById("securityStatus").textContent = "🚨 إنذار هجوم نشط!";
+      playAlarmBeep();
+      if (!alarmInterval) {
+        alarmInterval = setInterval(playAlarmBeep, 900);
+      }
+    }
+
+    function stopAlarm() {
+      document.body.classList.remove("alarm-active");
+      document.getElementById("securityStatus").textContent = "مؤمّن بالكامل";
+      if (alarmInterval) {
+        clearInterval(alarmInterval);
+        alarmInterval = null;
+      }
+    }
+
+    function recordSecurityEvent(title, note) {
+      securityLogs.unshift({
+        title,
+        note,
+        time: getNowTime()
+      });
+      renderSecurityLogs();
+      saveAll();
+    }
+
+    function attemptLogin() {
+      const u = document.getElementById("loginUser").value.trim();
+      const p = document.getElementById("loginPass").value;
+
+      if (p === AUTH_PASS) {
+        const chosenName = u || agent.name || "عضو الظلام";
+        const existing = members.find((m) => m.name.toLowerCase() === chosenName.toLowerCase());
+        agent.name = chosenName;
+        agent.rank = existing ? existing.rank : agent.rank;
+        ensureMemberExists(agent.name, agent.rank);
+        updateHeaderUI();
+        renderMembers();
+
+        stopAlarm();
+        document.getElementById("lockCard").classList.remove("alert-state");
+        document.getElementById("intrusionBanner").classList.remove("show");
+        document.getElementById("lockScreen").classList.add("unlocked");
+        document.getElementById("appShell").classList.add("visible");
+        localStorage.setItem(KEYS.unlocked, "1");
+        recordSecurityEvent("دخول ناجح", `تم دخول النظام باسم "${chosenName}" برتبة "${agent.rank}".`);
+      } else {
+        intrusionCount += 1;
+        localStorage.setItem(KEYS.intrusions, String(intrusionCount));
+        document.getElementById("lockCard").classList.add("alert-state");
+        const banner = document.getElementById("intrusionBanner");
+        banner.textContent = `🚨 إنذار هجوم! محاولة دخول خاطئة رقم (${intrusionCount}) باسم "${u || "غير محدد"}".`;
+        banner.classList.add("show");
+        startAlarm();
+        recordSecurityEvent(
+          "🚨 محاولة اختراق / باسورد خاطئ",
+          `الاسم المدخل: "${u || "غير محدد"}" — إجمالي المحاولات: ${intrusionCount}`
+        );
+      }
+      updateCounts();
+    }
+
+    function lockSystem() {
+      localStorage.setItem(KEYS.unlocked, "0");
+      document.getElementById("loginPass").value = "";
+      document.getElementById("lockScreen").classList.remove("unlocked");
+      document.getElementById("appShell").classList.remove("visible");
+    }
+
+    function triggerManualAlarm() {
+      startAlarm();
+      recordSecurityEvent("🚨 إنذار هجوم يدوي", "تم تفعيل وضع الإنذار داخل مركز الأمن.");
+    }
+
+    function clearSecurityLogs() {
+      securityLogs = [
+        {
+          title: "تحديث سجل الأمن",
+          note: "تمت تصفية التنبيهات السابقة وإعادة ضبط المراقبة.",
+          time: getNowTime()
+        }
+      ];
+      renderSecurityLogs();
+      saveAll();
+    }
+
+    function renderSecurityLogs() {
+      const list = document.getElementById("securityList");
+      if (!list) return;
+      list.innerHTML = "";
+      securityLogs.forEach((ev) => {
+        const li = document.createElement("li");
+        li.className = "item-card";
+        li.innerHTML = `
+          <div class="item-top">
+            <span class="item-title">${escapeHtml(ev.title)}</span>
+            <span class="item-tag">${escapeHtml(ev.time)}</span>
+          </div>
+          <div class="item-note">${escapeHtml(ev.note)}</div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    function triggerSurprise() {
+      const box = document.getElementById("surpriseBox");
+      const textEl = document.getElementById("surpriseText");
+      const msg = SURPRISES[Math.floor(Math.random() * SURPRISES.length)];
+      textEl.textContent = msg;
+      box.classList.add("show");
+
+      messages.push({
+        sender: "نظام المفاجآت",
+        rank: agent.rank,
+        secrecy: "urgent",
+        isAI: false,
+        text: msg,
+        time: getNowTime()
+      });
+      renderMessages();
+      saveAll();
+    }
+
+    function saveAll() {
+      localStorage.setItem(KEYS.brand, brandName);
+      localStorage.setItem(KEYS.color, selectedColor);
+      localStorage.setItem(KEYS.agent, JSON.stringify(agent));
+      localStorage.setItem(KEYS.members, JSON.stringify(members));
+      localStorage.setItem(KEYS.messages, JSON.stringify(messages));
+      localStorage.setItem(KEYS.pinned, pinned);
+      localStorage.setItem(KEYS.archive, JSON.stringify(archive));
+      localStorage.setItem(KEYS.files, JSON.stringify(files));
+      localStorage.setItem(KEYS.securityLogs, JSON.stringify(securityLogs));
+      localStorage.setItem(KEYS.intrusions, String(intrusionCount));
+      updateCounts();
+    }
+
+    function applyColor(colorClass) {
+      document.body.classList.remove("color-crimson", "color-radar", "color-gold", "color-violet");
+      if (colorClass) {
+        document.body.classList.add(colorClass);
+      }
+      document.querySelectorAll(".swatch-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.color === colorClass);
+      });
+    }
+
+    function selectColor(colorClass) {
+      selectedColor = colorClass;
+      applyColor(selectedColor);
+    }
+
+    function updateHeaderUI() {
+      document.getElementById("armyTitle").textContent = brandName;
+      document.title = `${brandName} - نظام الأمن والعمليات`;
+      document.getElementById("agentName").textContent = agent.name;
+      document.getElementById("agentRank").textContent = agent.rank;
+    }
+
+    function openCustomizeModal() {
+      document.getElementById("inputArmyName").value = brandName;
+      document.getElementById("inputAgentName").value = agent.name;
+      document.getElementById("inputAgentRank").value = agent.rank;
+      applyColor(selectedColor);
+      document.getElementById("customizeModal").classList.add("open");
+    }
+
+    function closeCustomizeModal() {
+      document.getElementById("customizeModal").classList.remove("open");
+    }
+
+    function saveCustomizeModal() {
+      const newArmy = document.getElementById("inputArmyName").value.trim();
+      const newAgent = document.getElementById("inputAgentName").value.trim();
+      const newRank = document.getElementById("inputAgentRank").value.trim();
+
+      if (newArmy) brandName = newArmy;
+      if (newAgent) agent.name = newAgent;
+      if (newRank) agent.rank = newRank;
+
+      ensureMemberExists(agent.name, agent.rank);
+      updateHeaderUI();
+      renderMembers();
+      saveAll();
+      closeCustomizeModal();
+    }
+
+    function updateCounts() {
+      document.getElementById("countMessages").textContent = String(messages.length);
+      document.getElementById("countMembers").textContent = String(members.length);
+      document.getElementById("countArchive").textContent = String(archive.length);
+      document.getElementById("countFiles").textContent = String(files.length);
+      document.getElementById("countIntrusions").textContent = String(intrusionCount);
+    }
+
+    function openTab(tabName) {
+      document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
+      document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
+      document.getElementById("page-" + tabName).classList.add("active");
+      document.getElementById("tab-" + tabName).classList.add("active");
+    }
+
+    function renderPinned() {
+      const box = document.getElementById("pinnedBox");
+      const content = document.getElementById("pinnedContent");
+      if (pinned) {
+        content.textContent = pinned;
+        box.style.display = "flex";
+      } else {
+        box.style.display = "none";
+        content.textContent = "";
+      }
+    }
+
+    function pinMessage(text) {
+      pinned = text;
+      renderPinned();
+      saveAll();
+    }
+
+    function unpinMessage() {
+      pinned = "";
+      renderPinned();
+      saveAll();
+    }
+
+    function generateAIReply(rawPrompt) {
+      const clean = rawPrompt.replace(/^(@ai|مساعد:|ذكاء:)/i, "").trim().toLowerCase();
+
+      if (!clean || clean.includes("حالة") || clean.includes("ملخص")) {
+        return (
+          `تقرير ${brandName} الأمني:\n` +
+          `• الاسم الحالي: ${agent.name} (${agent.rank})\n` +
+          `• الأعضاء: ${members.length} | الرسائل: ${messages.length}\n` +
+          `• محاولات الهجوم: ${intrusionCount} | الأرشيف: ${archive.length}`
+        );
+      }
+
+      if (clean.includes("خطة") || clean.includes("مهمة")) {
+        return (
+          `مقترح خطة لـ ${brandName}:\n` +
+          `1. توزيع الرتب وتحديد مسؤول كل عضو.\n` +
+          `2. تثبيت الأمر العاجل في غرفة العمليات.\n` +
+          `3. توثيق النتائج في الأرشيف والملفات.`
+        );
+      }
+
+      if (clean.includes("أمن") || clean.includes("سرية") || clean.includes("تحذير") || clean.includes("هجوم")) {
+        return (
+          `تنبيه أمني:\n` +
+          `• النظام محمي بالباسوورد ويسجل محاولات الدخول الخاطئة.\n` +
+          `• فعّل وضع الإنذار من تبويب "الأمن والإنذار" عند أي طارئ.`
+        );
+      }
+
+      return `تم استلام أمرك (${rawPrompt.trim()}). جرّب "@ai حالة" أو "@ai خطة" أو "@ai أمن".`;
+    }
+
+    function handleSendChat() {
+      const input = document.getElementById("chatInput");
+      const secrecy = document.getElementById("msgSecrecy").value;
+      const text = input.value.trim();
+      if (!text) return;
+
+      messages.push({
+        sender: agent.name,
+        rank: agent.rank,
+        secrecy,
+        isAI: false,
+        text,
+        time: getNowTime()
+      });
+
+      if (/^(@ai|مساعد:|ذكاء:)/i.test(text)) {
+        messages.push({
+          sender: "المساعد الذكي",
+          rank: "نظام محلي",
+          secrecy: "normal",
+          isAI: true,
+          text: generateAIReply(text),
+          time: getNowTime()
+        });
+      }
+
+      input.value = "";
+      renderMessages();
+      saveAll();
+    }
+
+    function quickAskAI(cmd) {
+      messages.push({
+        sender: agent.name,
+        rank: agent.rank,
+        secrecy: "normal",
+        isAI: false,
+        text: cmd,
+        time: getNowTime()
+      });
+      messages.push({
+        sender: "المساعد الذكي",
+        rank: "نظام محلي",
+        secrecy: "normal",
+        isAI: true,
+        text: generateAIReply(cmd),
+        time: getNowTime()
+      });
+      renderMessages();
+      saveAll();
+    }
+
+    function clearChat() {
+      messages = [
+        {
+          sender: "النظام الأمني",
+          rank: "القائد الأعلى",
+          secrecy: "normal",
+          isAI: false,
+          text: `تم مسح الشاشة محلياً وتأمين قناة ${brandName}.`,
+          time: getNowTime()
+        }
+      ];
+      renderMessages();
+      saveAll();
+    }
+
+    function renderMessages() {
+      const box = document.getElementById("chatBox");
+      box.innerHTML = "";
+
+      messages.forEach((m) => {
+        const div = document.createElement("div");
+        let extraClass = "";
+        let badgeText = "عادي";
+        let badgeClass = "badge-normal";
+
+        if (m.isAI) {
+          extraClass = "ai-msg";
+          badgeText = "مساعد ذكي";
+          badgeClass = "badge-ai";
+        } else if (m.secrecy === "urgent") {
+          extraClass = "urgent";
+          badgeText = "عاجل";
+          badgeClass = "badge-urgent";
+        } else if (m.secrecy === "top-secret") {
+          extraClass = "top-secret";
+          badgeText = "سري للغاية";
+          badgeClass = "badge-top-secret";
+        }
+
+        div.className = `msg ${extraClass}`.trim();
+
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+        meta.innerHTML = `
+          <span>${escapeHtml(m.sender)} • ${escapeHtml(m.rank)} (${escapeHtml(m.time)})</span>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        `;
+
+        const body = document.createElement("div");
+        body.className = "msg-body";
+        body.textContent = m.text;
+
+        const actions = document.createElement("div");
+        actions.className = "msg-actions";
+        const pinBtn = document.createElement("button");
+        pinBtn.className = "mini-btn";
+        pinBtn.textContent = "📌 تثبيت";
+        pinBtn.onclick = () => pinMessage(`${m.sender}: ${m.text}`);
+        actions.appendChild(pinBtn);
+
+        div.appendChild(meta);
+        div.appendChild(body);
+        div.appendChild(actions);
+        box.appendChild(div);
+      });
+
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function addArchive() {
+      const titleEl = document.getElementById("archiveTitle");
+      const typeEl = document.getElementById("archiveType");
+      const noteEl = document.getElementById("archiveNote");
+
+      const title = titleEl.value.trim();
+      const note = noteEl.value.trim() || "لا توجد ملاحظات إضافية.";
+      if (!title) return;
+
+      archive.unshift({
+        title,
+        type: typeEl.value,
+        note,
+        date: getNowDate()
+      });
+
+      titleEl.value = "";
+      noteEl.value = "";
+      renderArchive();
+      saveAll();
+    }
+
+    function deleteArchive(index) {
+      archive.splice(index, 1);
+      renderArchive();
+      saveAll();
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+    }
+
+    function renderArchive() {
+      const list = document.getElementById("archiveList");
+      const q = document.getElementById("archiveSearch").value.trim().toLowerCase();
+      const filter = document.getElementById("archiveFilter").value;
+
+      list.innerHTML = "";
+      const items = archive
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => {
+          const okType = filter === "ALL" || item.type === filter;
+          const okQ = !q || item.title.toLowerCase().includes(q) || item.note.toLowerCase().includes(q);
+          return okType && okQ;
+        });
+
+      if (!items.length) {
+        list.innerHTML = `<li class="item-card"><div class="item-note">لا توجد سجلات مطابقة.</div></li>`;
+        return;
+      }
+
+      items.forEach(({ item, idx }) => {
+        const li = document.createElement("li");
+        li.className = "item-card";
+        li.innerHTML = `
+          <div class="item-top">
+            <span class="item-title">${escapeHtml(item.title)}</span>
+            <span class="item-tag">${escapeHtml(item.type)}</span>
+          </div>
+          <div class="item-note">${escapeHtml(item.note)}</div>
+          <div class="item-footer">
+            <span>التاريخ: ${escapeHtml(item.date || "")}</span>
+            <div class="item-actions">
+              <button class="mini-btn" onclick="copyText('${escapeJs(item.title + " - " + item.note)}')">نسخ</button>
+              <button class="mini-btn danger" onclick="deleteArchive(${idx})">حذف</button>
+            </div>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    function addFile() {
+      const nameEl = document.getElementById("fileName");
+      const typeEl = document.getElementById("fileType");
+      const noteEl = document.getElementById("fileNote");
+
+      const name = nameEl.value.trim();
+      const note = noteEl.value.trim() || "مستند مسجل ضمن ملفات الجيش.";
+      if (!name) return;
+
+      files.unshift({
+        name,
+        type: typeEl.value,
+        note,
+        date: getNowDate()
+      });
+
+      nameEl.value = "";
+      noteEl.value = "";
+      renderFiles();
+      saveAll();
+    }
+
+    function deleteFile(index) {
+      files.splice(index, 1);
+      renderFiles();
+      saveAll();
+    }
+
+    function renderFiles() {
+      const list = document.getElementById("filesList");
+      const q = document.getElementById("fileSearch").value.trim().toLowerCase();
+      const filter = document.getElementById("fileFilter").value;
+
+      list.innerHTML = "";
+      const items = files
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => {
+          const okType = filter === "ALL" || item.type === filter;
+          const okQ = !q || item.name.toLowerCase().includes(q) || item.note.toLowerCase().includes(q);
+          return okType && okQ;
+        });
+
+      if (!items.length) {
+        list.innerHTML = `<li class="item-card"><div class="item-note">لا توجد ملفات مطابقة.</div></li>`;
+        return;
+      }
+
+      items.forEach(({ item, idx }) => {
+        const li = document.createElement("li");
+        li.className = "item-card";
+        li.innerHTML = `
+          <div class="item-top">
+            <span class="item-title">📄 ${escapeHtml(item.name)}</span>
+            <span class="item-tag">${escapeHtml(item.type)}</span>
+          </div>
+          <div class="item-note">${escapeHtml(item.note)}</div>
+          <div class="item-footer">
+            <span>التاريخ: ${escapeHtml(item.date || "")}</span>
+            <div class="item-actions">
+              <button class="mini-btn" onclick="copyText('${escapeJs(item.name + " - " + item.note)}')">نسخ</button>
+              <button class="mini-btn danger" onclick="deleteFile(${idx})">حذف</button>
+            </div>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, " ");
+    }
+
+    applyColor(selectedColor);
+    updateHeaderUI();
+    updateCounts();
+    renderPinned();
+    renderMessages();
+    renderMembers();
+    renderArchive();
+    renderFiles();
+    renderSecurityLogs();
+
+    if (localStorage.getItem(KEYS.unlocked) === "1") {
+      document.getElementById("lockScreen").classList.add("unlocked");
+      document.getElementById("appShell").classList.add("visible");
+    }
+  </script>
+</body>
+</html>
