@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>جيش الظلام — مركز القيادة</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #07090f;
+      --panel: #101522;
+      --panel-2: #171e30;
+      --panel-3: #1e273d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #e11d48;
+      --accent-glow: rgba(225, 29, 72, 0.35);
+      --accent-2: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --gold: #eab308;
+      --border: rgba(148, 163, 184, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: Tahoma, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(225, 29, 72, 0.12), transparent 35%),
+        radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.10), transparent 35%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 70px;
+      overflow-x: hidden;
+    }
+
+    body.alarm-flash {
+      animation: alarmPulse 0.45s infinite alternate, screenShake 0.28s infinite;
+    }
+
+    body.glitch-mode {
+      animation: glitchJitter 0.2s infinite;
+      filter: contrast(1.18) saturate(1.25);
+    }
+
+    @keyframes alarmPulse {
+      0% { box-shadow: inset 0 0 18px 4px rgba(225, 29, 72, 0.25); }
+      100% { box-shadow: inset 0 0 85px 22px rgba(225, 29, 72, 0.75); }
+    }
+
+    @keyframes screenShake {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-2px, 1px); }
+      50% { transform: translate(2px, -1px); }
+      75% { transform: translate(-1px, -2px); }
+      100% { transform: translate(1px, 2px); }
+    }
+
+    @keyframes glitchJitter {
+      0% { transform: skewX(0deg); }
+      25% { transform: skewX(-1.2deg) translateX(2px); }
+      50% { transform: skewX(1.1deg) translateX(-2px); }
+      75% { transform: skewX(-0.6deg) translateX(1px); }
+      100% { transform: skewX(0deg); }
+    }
+
+    #screenFxOverlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    #screenFxOverlay.active {
+      opacity: 1;
+      background:
+        radial-gradient(circle at center, transparent 42%, rgba(225, 29, 72, 0.35) 100%),
+        repeating-linear-gradient(
+          to bottom,
+          rgba(244, 63, 94, 0.08) 0px,
+          rgba(244, 63, 94, 0.08) 2px,
+          transparent 3px,
+          transparent 6px
+        );
+    }
+
+    #summonModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 16, 0.85);
+      backdrop-filter: blur(6px);
+      z-index: 120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .summon-card {
+      width: 100%;
+      max-width: 420px;
+      background: linear-gradient(180deg, #280b14, #121726);
+      border: 2px solid #f43f5e;
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 0 45px rgba(244, 63, 94, 0.45);
+    }
+
+    .hidden { display: none !important; }
+
+    .login-wrap, .lockout-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 430px;
+      background: linear-gradient(180deg, rgba(23, 30, 48, 0.96), rgba(16, 21, 34, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .brand-title { margin: 0 0 6px; font-size: 22px; }
+
+    .brand-tag {
+      display: inline-block;
+      font-size: 11px;
+      color: #fda4af;
+      background: rgba(225, 29, 72, 0.14);
+      border: 1px solid rgba(225, 29, 72, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; line-height: 1.5; }
+    label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+
+    input, select, textarea, button {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .pass-row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .pass-row input { flex: 1; margin: 0; }
+    .pass-row button { width: auto; margin: 0; padding: 12px 13px; font-size: 12px; }
+
+    button {
+      cursor: pointer;
+      background: linear-gradient(135deg, #f43f5e, #be123c);
+      border: none;
+      font-weight: bold;
+      box-shadow: 0 8px 20px var(--accent-glow);
+      min-height: 44px;
+    }
+
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: var(--panel-2); border: 1px solid var(--border); box-shadow: none; }
+    button.green { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: none; }
+    button.amber { background: linear-gradient(135deg, #f59e0b, #b45309); box-shadow: none; }
+    button.sky { background: linear-gradient(135deg, #38bdf8, #0284c7); box-shadow: none; }
+    button.gold { background: linear-gradient(135deg, #eab308, #a16207); color: #0f172a; box-shadow: none; }
+
+    .err { color: #fb7185; font-size: 13px; margin-bottom: 10px; min-height: 18px; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      background: rgba(16, 21, 34, 0.9);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .top-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .badge.supreme { border-color: #f43f5e; color: #fda4af; }
+    .badge.commander { border-color: #f59e0b; color: #fcd34d; }
+    .badge.lieutenant { border-color: #38bdf8; color: #7dd3fc; }
+    .badge.member { border-color: #94a3b8; color: #e2e8f0; }
+    .badge.online { border-color: rgba(34, 197, 94, 0.55); color: #86efac; }
+
+    .top-actions { display: flex; gap: 8px; width: auto; }
+    .top-actions button { width: auto; margin: 0; padding: 8px 13px; font-size: 12px; min-height: 36px; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 10px 18px;
+      background: rgba(10, 14, 24, 0.92);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .tabs button {
+      width: auto;
+      margin: 0;
+      padding: 8px 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      box-shadow: none;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+
+    .tabs button.active {
+      background: linear-gradient(135deg, #f43f5e, #be123c);
+      border-color: transparent;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-around;
+      gap: 4px;
+      padding: 6px 8px;
+      background: rgba(12, 16, 28, 0.96);
+      border-top: 1px solid var(--border);
+      z-index: 30;
+    }
+
+    .bottom-nav button {
+      flex: 1;
+      margin: 0;
+      padding: 8px 4px;
+      min-height: 44px;
+      font-size: 11px;
+      background: transparent;
+      box-shadow: none;
+      border-radius: 10px;
+    }
+
+    .bottom-nav button.active { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+
+    @media (min-width: 781px) {
+      body { padding-bottom: 24px; }
+      .bottom-nav { display: none; }
+    }
+
+    .container { max-width: 1020px; margin: 18px auto; padding: 0 15px 32px; }
+    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+    @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .box {
+      background: linear-gradient(180deg, rgba(20, 27, 44, 0.92), rgba(14, 19, 32, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .box h3 { margin-top: 0; margin-bottom: 12px; font-size: 16px; }
+
+    .alert-banner {
+      padding: 12px 14px;
+      border-radius: 11px;
+      margin-bottom: 12px;
+      background: rgba(225, 29, 72, 0.24);
+      border: 1px solid rgba(244, 63, 94, 0.75);
+      color: #fecdd3;
+      font-weight: bold;
+    }
+
+    .pinned-banner {
+      padding: 11px 14px;
+      border-radius: 11px;
+      margin-bottom: 12px;
+      background: rgba(56, 189, 248, 0.13);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      font-size: 13px;
+    }
+
+    .locked-note {
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: rgba(225, 29, 72, 0.14);
+      border: 1px solid rgba(225, 29, 72, 0.42);
+      color: #fecdd3;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    /* البيان الرسمي المختوم */
+    .decree-card {
+      background: linear-gradient(135deg, rgba(234, 179, 8, 0.14), rgba(16, 21, 34, 0.96));
+      border: 1.5px solid rgba(234, 179, 8, 0.55);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    .decree-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .decree-num {
+      color: #fde047;
+      font-weight: bold;
+      font-size: 13px;
+    }
+
+    .official-stamp {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 2px solid #f43f5e;
+      color: #fda4af;
+      font-size: 11px;
+      font-weight: bold;
+      border-radius: 8px;
+      transform: rotate(-3deg);
+      letter-spacing: 0.4px;
+    }
+
+    .decree-body {
+      font-size: 14px;
+      line-height: 1.65;
+      color: #fef9c3;
+      white-space: pre-wrap;
+    }
+
+    /* المحكمة الداخلية */
+    .case-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .case-card.closed {
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
+    .case-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .statement-item {
+      background: rgba(15, 23, 42, 0.65);
+      border-right: 3px solid var(--accent-2);
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      margin-bottom: 6px;
+    }
+
+    .verdict-box {
+      background: rgba(234, 179, 8, 0.14);
+      border: 1px solid rgba(234, 179, 8, 0.5);
+      color: #fef08a;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+
+    .chat-box {
+      max-height: 350px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 10px;
+      padding-left: 4px;
+    }
+
+    .msg-card {
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .msg-card.urgent {
+      border-color: rgba(244, 63, 94, 0.65);
+      background: rgba(225, 29, 72, 0.15);
+    }
+
+    .msg-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      gap: 8px;
+    }
+
+    .msg-sender { color: #f8fafc; font-weight: bold; }
+    .msg-body { line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+
+    .reply-quote {
+      font-size: 11px;
+      color: #93c5fd;
+      background: rgba(15, 23, 42, 0.7);
+      border-right: 3px solid var(--accent-2);
+      padding: 5px 8px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+
+    .spoiler-box {
+      display: inline-block;
+      background: rgba(148, 163, 184, 0.18);
+      border: 1px dashed rgba(148, 163, 184, 0.45);
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    .msg-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      width: auto !important;
+      margin: 0 !important;
+      padding: 3px 9px !important;
+      min-height: 26px !important;
+      font-size: 11px !important;
+      border-radius: 8px !important;
+      background: var(--panel-3) !important;
+      border: 1px solid var(--border) !important;
+      box-shadow: none !important;
+    }
+
+    .typing-bar { min-height: 20px; font-size: 12px; color: #7dd3fc; margin-bottom: 8px; }
+
+    .row-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      margin-bottom: 8px;
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .row-item button, .row-item a {
+      width: auto;
+      margin: 0;
+      padding: 6px 11px;
+      font-size: 12px;
+      text-decoration: none;
+      border-radius: 9px;
+    }
+
+    .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .inline-actions button { width: auto; margin: 0; }
+
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-left: 7px;
+    }
+
+    .dot.available { background: var(--ok); }
+    .dot.mission { background: var(--accent-2); }
+    .dot.busy { background: var(--warn); }
+    .dot.offline { background: #64748b; }
+
+    .file-preview-img {
+      max-width: 160px;
+      max-height: 110px;
+      border-radius: 8px;
+      margin-top: 8px;
+      display: block;
+      border: 1px solid var(--border);
+    }
+
+    #opsMap {
+      height: 340px;
+      width: 100%;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+      z-index: 1;
+    }
+
+    .radar-wrap {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+
+    @media (max-width: 720px) {
+      .radar-wrap { grid-template-columns: 1fr; justify-items: center; }
+    }
+
+    #tacticalRadarCanvas {
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, rgba(10, 15, 28, 0.96) 72%);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .danger-zone {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      background: rgba(225, 29, 72, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <div id="screenFxOverlay"></div>
+
+  <!-- نافذة الاستدعاء الفوري -->
+  <div id="summonModal" class="hidden">
+    <div class="summon-card">
+      <span class="brand-tag">📣 استدعاء فوري</span>
+      <h2 id="summonTitle" class="brand-title">نداء من القائد الأعلى</h2>
+      <p id="summonReason" class="sub">تم استدعاؤك إلى مركز القيادة الآن.</p>
+      <button id="dismissSummonBtn" type="button">تأكيد الاستلام</button>
+    </div>
+  </div>
+
+  <!-- شاشة الإغلاق الكامل -->
+  <section id="systemLockoutView" class="lockout-wrap hidden">
+    <div class="card">
+      <span class="brand-tag">تنبيه أمني حرج</span>
+      <h2 id="lockoutTitle" class="brand-title">النظام مغلق</h2>
+      <p id="lockoutDesc" class="sub">تم قفل الوصول لهذه الجلسة.</p>
+      <div id="lockoutRecoveryBox" class="hidden">
+        <label for="recoveryPassInput">كلمة مرور القائد الأعلى لإعادة تفعيل النظام</label>
+        <input id="recoveryPassInput" type="password" placeholder="أدخل كلمة مرور القائد الأعلى" />
+        <div id="recoveryError" class="err"></div>
+        <button id="recoverSystemBtn" class="sky" type="button">إعادة تشغيل النظام</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- شاشة الدخول -->
+  <section id="loginView" class="login-wrap">
+    <div class="card">
+      <span class="brand-tag">جيش الظلام</span>
+      <h2 class="brand-title">تسجيل الدخول</h2>
+      <p class="sub">اختر الحساب والحالة وأدخل كلمة المرور</p>
+
+      <label for="accountSelect">الحساب</label>
+      <select id="accountSelect"></select>
+
+      <label for="statusSelect">الحالة</label>
+      <select id="statusSelect">
+        <option value="متاح">متاح</option>
+        <option value="في مهمة">في مهمة</option>
+        <option value="مشغول">مشغول</option>
+      </select>
+
+      <label for="passInput">كلمة المرور</label>
+      <div class="pass-row">
+        <input id="passInput" type="password" autocomplete="off" placeholder="أدخل كلمة السر" />
+        <button id="togglePassBtn" class="secondary" type="button">إظهار</button>
+      </div>
+
+      <div id="loginError" class="err"></div>
+      <button id="loginBtn" type="button">دخول</button>
+    </div>
+  </section>
+
+  <!-- الواجهة الرئيسية -->
+  <section id="appView" class="hidden">
+    <header class="topbar">
+      <div class="top-left">
+        <strong>جيش الظلام</strong>
+        <span id="roleBadge" class="badge"></span>
+        <span id="onlineCountBadge" class="badge online">المتصلون: 1</span>
+      </div>
+      <div class="top-actions">
+        <button id="soundToggleBtn" class="secondary" type="button">🔊 الصوت</button>
+        <button id="lockBtn" class="secondary" type="button">🔒 خروج</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button type="button" class="tab-btn active" data-tab="ops">الشات والبيانات</button>
+      <button type="button" class="tab-btn" data-tab="court">⚖️ المحكمة الداخلية</button>
+      <button type="button" class="tab-btn" data-tab="map">الخريطة الحية</button>
+      <button type="button" class="tab-btn" data-tab="dm">رسايل خاصة</button>
+      <button type="button" class="tab-btn" data-tab="ranks">الرتب</button>
+      <button type="button" class="tab-btn" data-tab="files">الملفات</button>
+      <button type="button" class="tab-btn" data-tab="archive">📜 الأرشيف الرسمي</button>
+      <button type="button" class="tab-btn" data-tab="security">🕵️ الأمن والتسريب</button>
+    </nav>
+
+    <main class="container">
+      <div id="alertBanner" class="alert-banner hidden">⚠️ حالة الخطر والإنذار مفعّلة على الشاشة</div>
+      <div id="pinnedBanner" class="pinned-banner hidden"></div>
+
+      <!-- تبويب الشات + البيان الرسمي المختوم + الرادار -->
+      <div id="tab-ops" class="tab-panel">
+        <!-- آخر بيان رسمي مختوم + أداة النشر للقائد -->
+        <div class="box">
+          <h3>📜 البيان الرسمي المختوم</h3>
+          <div id="latestDecreeBox"></div>
+          <div id="adminDecreeForm" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+            <label for="decreeTextInput">نص البيان الرسمي الجديد (يُختم ويُرقّم ويُحفظ في الأرشيف تلقائياً)</label>
+            <textarea id="decreeTextInput" rows="2" placeholder="اكتب نص القرار أو البيان الرسمي هنا..."></textarea>
+            <button id="publishDecreeBtn" class="gold" type="button">🔏 إصدار وختم البيان الرسمي</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="box">
+            <h3>المحادثة الفعالة</h3>
+            <div id="replyPreviewBar" class="pinned-banner hidden"></div>
+            <div id="lockdownBanner" class="locked-note hidden">🔒 الشات مجمّد مؤقتًا من القائد الأعلى</div>
+            <div id="chatBox" class="chat-box"></div>
+            <div id="typingBar" class="typing-bar"></div>
+
+            <textarea id="msgInput" rows="2" placeholder="اكتب رسالتك أو أمر (خطر / أمان / تشويش / رادار / استدعاء: ...)"></textarea>
+
+            <div class="inline-actions" style="margin-bottom:10px;">
+              <select id="msgTypeSelect" style="width:auto;margin:0;flex:1;">
+                <option value="normal">رسالة عادية</option>
+                <option value="urgent">رسالة عاجلة</option>
+              </select>
+              <select id="msgSecretSelect" style="width:auto;margin:0;flex:1;">
+                <option value="public">ظاهرة</option>
+                <option value="spoiler">مشفرة (بكليك)</option>
+              </select>
+            </div>
+
+            <div class="inline-actions">
+              <button id="sendMsgBtn" type="button">إرسال</button>
+              <button id="dangerTriggerBtn" class="amber hidden" type="button">🚨 خطر</button>
+              <button id="safeTriggerBtn" class="green hidden" type="button">🛡️ أمان</button>
+              <button id="summonBtn" class="sky hidden" type="button">📣 استدعاء</button>
+              <button id="lockdownBtn" class="amber hidden" type="button">تجميد الشات</button>
+              <button id="pinMsgBtn" class="sky hidden" type="button">تثبيت</button>
+              <button id="clearChatBtn" class="secondary hidden" type="button">مسح</button>
+            </div>
+          </div>
+
+          <div class="box">
+            <h3>المتصلون والحالة</h3>
+            <label for="liveStatusSelect">حالتك الآن</label>
+            <select id="liveStatusSelect">
+              <option value="متاح">متاح</option>
+              <option value="في مهمة">في مهمة</option>
+              <option value="مشغول">مشغول</option>
+            </select>
+            <div id="onlineUsersList"></div>
+          </div>
+        </div>
+
+        <div class="box">
+          <h3>رادار النبض الحي</h3>
+          <div class="radar-wrap">
+            <canvas id="tacticalRadarCanvas" width="210" height="210"></canvas>
+            <div>
+              <p class="sub">يتحول الرادار والشاشة تلقائياً إلى وضع الطوارئ عند إرسال <strong>خطر</strong>، ويعود للوضع المستقر عند إرسال <strong>أمان</strong>.</p>
+              <div class="row-item"><span>حالة الرادار</span><strong id="radarStateLabel">مستقر</strong></div>
+              <div class="row-item"><span>عدد الرسائل</span><strong id="radarMsgCount">0</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- تبويب المحكمة الداخلية -->
+      <div id="tab-court" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="box">
+            <h3>⚖️ قضايا المحكمة الداخلية</h3>
+            <p class="sub">يستمع القائد الأعلى لأقوال الشاكي والمشكو في حقه ثم يصدر الحكم ويُحفظ تلقائياً في الأرشيف.</p>
+            <div id="courtCasesList"></div>
+          </div>
+
+          <div class="box">
+            <h3>تقديم شكوى جديدة</h3>
+            <label for="complaintDefendantSelect">الطرف المشكو في حقه</label>
+            <select id="complaintDefendantSelect"></select>
+            <label for="complaintReasonInput">موضوع الشكوى والأقوال الأولية</label>
+            <textarea id="complaintReasonInput" rows="3" placeholder="اشرح تفاصيل الواقعة بوضوح..."></textarea>
+            <button id="submitComplaintBtn" type="button">رفع الشكوى للمحكمة</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- تبويب الخريطة الحية -->
+      <div id="tab-map" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="box">
+            <h3>الخريطة الحية</h3>
+            <div id="opsMap"></div>
+            <div class="inline-actions">
+              <button id="shareLocationBtn" class="green" type="button">📡 بث موقعي الحي</button>
+              <button id="stopLocationBtn" class="secondary" type="button">إيقاف البث</button>
+            </div>
+            <p id="mapStatusText" class="sub" style="margin-top:8px;">شارك إحداثياتك أو ثبت نقاط العمليات على الخريطة.</p>
+          </div>
+
+          <div class="box">
+            <h3>نقاط العمليات والمواقع</h3>
+            <div id="adminMapPointForm" class="hidden">
+              <label for="opPointTitleInput">اسم النقطة</label>
+              <input id="opPointTitleInput" type="text" placeholder="نقطة التجمع" />
+              <label for="opPointCoordsInput">الإحداثيات (أو اضغط على الخريطة)</label>
+              <input id="opPointCoordsInput" type="text" placeholder="30.032021, 31.110449" />
+              <button id="addOpPointBtn" class="sky" type="button">📍 تثبيت نقطة</button>
+            </div>
+            <div id="mapMarkersList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- تبويب رسائل خاصة -->
+      <div id="tab-dm" class="tab-panel hidden">
+        <div class="box">
+          <h3>رسايل خاصة</h3>
+          <label for="dmTargetSelect">الطرف الآخر</label>
+          <select id="dmTargetSelect"></select>
+          <div id="dmChatBox" class="chat-box"></div>
+          <textarea id="dmInput" rows="2"></textarea>
+          <button id="sendDmBtn" class="sky" type="button">إرسال خاص</button>
+        </div>
+      </div>
+
+      <!-- تبويب الرتب -->
+      <div id="tab-ranks" class="box tab-panel hidden">
+        <h3>الرتب</h3>
+        <div id="ranksLockNotice" class="locked-note hidden">صلاحية القائد الأعلى فقط.</div>
+        <div id="adminRankControls">
+          <label for="memberNameInput">الاسم</label>
+          <select id="memberNameInput"></select>
+          <label for="rankSelect">الرتبة</label>
+          <select id="rankSelect">
+            <option value="عضو">عضو</option>
+            <option value="ملازم">ملازم</option>
+            <option value="قائد ميداني">قائد ميداني</option>
+            <option value="قائد أعلى">قائد أعلى</option>
+          </select>
+          <button id="assignRankBtn" type="button">حفظ</button>
+        </div>
+        <div id="ranksList"></div>
+      </div>
+
+      <!-- تبويب الملفات -->
+      <div id="tab-files" class="box tab-panel hidden">
+        <h3>الملفات السرية</h3>
+        <div id="filesAccessBanner" class="locked-note hidden">
+          ⛔ الوصول للملفات مقتصر على القائد الأعلى ومن يمنحه تصريحاً فقط.
+        </div>
+        <div id="filesAuthorizedWorkspace">
+          <div id="adminFileGrantsBox" class="hidden" style="margin-bottom:14px;">
+            <label for="grantMemberSelect">منح أو سحب تصريح الملفات</label>
+            <div class="inline-actions">
+              <select id="grantMemberSelect" style="width:auto;margin:0;flex:1;"></select>
+              <button id="grantFileAccessBtn" class="green" type="button">منح تصريح</button>
+              <button id="revokeFileAccessBtn" class="secondary" type="button">سحب</button>
+            </div>
+            <div id="grantedMembersList" class="sub" style="margin-top:8px;"></div>
+          </div>
+
+          <label for="fileUploadInput">اختر ملفاً (حتى 1.5 ميجا)</label>
+          <input id="fileUploadInput" type="file" accept="image/*,.pdf,.txt,.doc,.docx" />
+          <label for="fileTitleInput">اسم الملف</label>
+          <input id="fileTitleInput" type="text" />
+          <button id="addFileBtn" type="button">إضافة</button>
+          <div id="filesList"></div>
+        </div>
+      </div>
+
+      <!-- تبويب الأرشيف الرسمي (البيانات المختومة + أحكام المحكمة) -->
+      <div id="tab-archive" class="box tab-panel hidden">
+        <h3>📜 الأرشيف الرسمي (البيانات المختومة وأحكام المحكمة)</h3>
+        <div id="officialArchiveList"></div>
+      </div>
+
+      <!-- تبويب الأمن + مصيدة التسريب + مصيدة المتسللين + التدمير الذاتي -->
+      <div id="tab-security" class="box tab-panel hidden">
+        <h3>🕵️ مصيدة التسريب والأمن</h3>
+        <div id="secLockNotice" class="locked-note hidden">صلاحية القائد الأعلى فقط.</div>
+        <div id="adminSecControls">
+          <!-- مصيدة التسريب -->
+          <div style="padding:14px;border-radius:12px;background:var(--panel-2);border:1px solid rgba(56,189,248,0.4);margin-bottom:16px;">
+            <h3 style="color:#7dd3fc;margin-bottom:6px;">🕵️ مصيدة التسريب (توزيع نسخ مميزة لكل عضو)</h3>
+            <p class="sub">يبعت نفس الرسالة في الخاص لكل عضو مع اختلاف كود/كلمة مميزة لكل شخص؛ لو اتسربت بره، افحص الكود هنا لتعرف المُسرِّب فوراً.</p>
+            <label for="canaryMsgInput">نص الرسالة السرية المراد توزيعها</label>
+            <textarea id="canaryMsgInput" rows="2" placeholder="مثال: موعد التحرك السري غداً الساعة 9 مساءً"></textarea>
+            <button id="sendCanaryTrapBtn" class="sky" type="button">إرسال نسخ مميزة لكل الأعضاء</button>
+
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+              <label for="canaryCheckInput">فحص رسالة متسربة (اكتب الكود أو الكلمة المميزة الموجودة في التسريب)</label>
+              <div class="inline-actions">
+                <input id="canaryCheckInput" type="text" placeholder="مثال: صقر-74 أو 74" style="flex:1;margin:0;" />
+                <button id="checkCanaryLeakBtn" class="amber" type="button">كشف المُسرِّب</button>
+              </div>
+              <div id="canaryCheckResult" style="margin-top:8px;font-size:13px;font-weight:bold;"></div>
+            </div>
+
+            <div id="canaryRecordsList" style="margin-top:12px;"></div>
+          </div>
+
+          <div class="inline-actions">
+            <button id="toggleAlertBtn" class="green" type="button">تبديل الإنذار</button>
+            <button id="toggleGlitchBtn" class="amber" type="button">تبديل التشويش</button>
+            <button id="clearIntrudersBtn" class="secondary" type="button">مسح سجل المتسللين</button>
+          </div>
+
+          <div class="danger-zone">
+            <h3 style="color:#fda4af;margin-bottom:6px;">☢️ التدمير الذاتي</h3>
+            <p class="sub">يمسح كل البيانات ويغلق النظام فوراً.</p>
+            <input id="selfDestructPassInput" type="password" placeholder="كلمة مرور القائد الأعلى" />
+            <button id="selfDestructBtn" type="button">تنفيذ التدمير الذاتي</button>
+          </div>
+        </div>
+
+        <h3 style="margin-top:16px;">سجل مصيدة المتسللين</h3>
+        <div id="intruderLogList"></div>
+      </div>
+    </main>
+
+    <div class="bottom-nav">
+      <button type="button" class="bnav-btn active" data-tab="ops">العام</button>
+      <button type="button" class="bnav-btn" data-tab="court">المحكمة</button>
+      <button type="button" class="bnav-btn" data-tab="map">الخريطة</button>
+      <button type="button" class="bnav-btn" data-tab="dm">خاص</button>
+      <button type="button" class="bnav-btn" data-tab="archive">الأرشيف</button>
+      <button type="button" class="bnav-btn" data-tab="security">الأمن</button>
+    </div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBuQIOUIU3XB2yndF8OFgBsVM7HZ6zngDY",
+      authDomain: "abdo-25078.firebaseapp.com",
+      databaseURL: "https://abdo-25078-default-rtdb.firebaseio.com",
+      projectId: "abdo-25078",
+      storageBucket: "abdo-25078.firebasestorage.app",
+      messagingSenderId: "268150811209",
+      appId: "1:268150811209:web:33abd4cf2a39d88adeed98",
+      measurementId: "G-D95B41NQ64"
+    };
+
+    const ACCOUNTS = [
+      { id: "admin", name: "قائد أعلى", defaultRank: "قائد أعلى", pass: "Abdo1233" },
+      { id: "commander_1", name: "قائد ميداني", defaultRank: "قائد ميداني", pass: "Edo1234" },
+      { id: "lieutenant_1", name: "ملازم", defaultRank: "ملازم", pass: "xxxx" },
+      { id: "member_1", name: "عضو", defaultRank: "عضو", pass: "abdoq" }
+    ];
+
+    const CANARY_CODEWORDS = ["صقر", "ذئب", "نمر", "شاهين", "رعد", "برق", "سهم", "فهد"];
+
+    const STORAGE_KEY = "dark_army_top10_state_v2";
+    const SESSION_KEY = "dark_army_top10_session_v2";
+    const INTRUDER_LOCK_KEY = "dark_army_top10_intruder_v2";
+    const FAILED_COUNT_KEY = "dark_army_top10_fails_v2";
+    const channel = ("BroadcastChannel" in window) ? new BroadcastChannel("dark_army_top10_chan_v2") : null;
+
+    const isFirebaseConfigured = Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL);
+
+    let dbRef = null;
+    let presenceRef = null;
+    let typingRef = null;
+    let soundEnabled = true;
+    let lastSummonAt = null;
+    let geoWatchId = null;
+    let opsMapInstance = null;
+    let opsMapLayerGroup = null;
+    let radarAngle = 0;
+    let replyToMsg = null;
+
+    const initialState = {
+      destroyed: false,
+      destroyedAt: "",
+      messages: [],
+      directMessages: [],
+      chatLocked: false,
+      pinnedAnnouncement: "",
+      lastSummon: null,
+      decrees: [],
+      decreeCounter: 100,
+      courtCases: [],
+      canaryTraps: [],
+      ranks: ACCOUNTS.map((a) => ({ name: a.name, rank: a.defaultRank })),
+      fileGrants: [],
+      files: [],
+      alertActive: false,
+      glitchActive: false,
+      mapLocations: {},
+      mapPoints: [],
+      intruderLogs: []
+    };
+
+    function cloneInit() { return JSON.parse(JSON.stringify(initialState)); }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...cloneInit(), ...JSON.parse(raw) } : cloneInit();
+      } catch { return cloneInit(); }
+    }
+
+    let state = loadLocal();
+    let onlineMap = {};
+    let typingMap = {};
+    let session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+    let clientId = sessionStorage.getItem("dark_army_top10_cid2");
+    if (!clientId) {
+      clientId = "c_" + Math.random().toString(36).slice(2, 10);
+      sessionStorage.setItem("dark_army_top10_cid2", clientId);
+    }
+
+    function getUserRank(name) {
+      const f = (state.ranks || []).find((r) => r.name === name);
+      if (f) return f.rank;
+      const a = ACCOUNTS.find((x) => x.name === name);
+      return a ? a.defaultRank : "عضو";
+    }
+
+    function getRankClass(rank) {
+      if (rank === "قائد أعلى") return "supreme";
+      if (rank === "قائد ميداني") return "commander";
+      if (rank === "ملازم") return "lieutenant";
+      return "member";
+    }
+
+    function isLeader(u) {
+      return Boolean(u && (u.role === "admin" || getUserRank(u.name) === "قائد أعلى"));
+    }
+
+    function hasFilePermission(u) {
+      if (!u) return false;
+      if (isLeader(u)) return true;
+      return Array.isArray(state.fileGrants) && state.fileGrants.includes(u.name);
+    }
+
+    function playChime(freq = 640) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.05;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 150);
+      } catch {}
+    }
+
+    function playAlarm() {
+      if (!soundEnabled) return;
+      playChime(940);
+      setTimeout(() => playChime(620), 170);
+      setTimeout(() => playChime(980), 340);
+    }
+
+    function persist(broadcast = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (dbRef) dbRef.set(state);
+      if (broadcast && channel) channel.postMessage({ type: "STATE", state });
+      renderAll();
+    }
+
+    function showSummonBanner(summonObj) {
+      if (!summonObj || !session) return;
+      playAlarm();
+      document.getElementById("summonTitle").textContent = `نداء من ${summonObj.by || "القائد الأعلى"}`;
+      document.getElementById("summonReason").textContent = summonObj.reason || "استدعاء فوري إلى مركز القيادة.";
+      document.getElementById("summonModal").classList.remove("hidden");
+    }
+
+    document.getElementById("dismissSummonBtn").addEventListener("click", () => {
+      document.getElementById("summonModal").classList.add("hidden");
+    });
+
+    function applyScreenCommand(rawText, actorName, isAdmin) {
+      const clean = (rawText || "").trim().toLowerCase();
+      if (!clean) return false;
+
+      if (clean === "خطر" || clean === "/خطر") {
+        if (!isAdmin) return false;
+        state.alertActive = true;
+        state.glitchActive = true;
+        playAlarm();
+        persist(true);
+        return true;
+      }
+      if (clean === "أمان" || clean === "امان" || clean === "/أمان" || clean === "/امان") {
+        if (!isAdmin) return false;
+        state.alertActive = false;
+        state.glitchActive = false;
+        playChime(520);
+        persist(true);
+        return true;
+      }
+      if (clean === "تشويش" || clean === "/تشويش") {
+        if (!isAdmin) return false;
+        state.glitchActive = !state.glitchActive;
+        playChime(760);
+        persist(true);
+        return true;
+      }
+      if (clean === "رادار" || clean === "/رادار") {
+        activateTab("ops");
+        document.getElementById("tacticalRadarCanvas")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        playChime(700);
+        return true;
+      }
+      if (/^(استدعاء|نداء)(\s*[:\-]?\s*(.*))?$/i.test(rawText.trim())) {
+        if (!isAdmin) return false;
+        const reason = rawText.trim().replace(/^(استدعاء|نداء)\s*[:\-]?\s*/i, "").trim() || "استدعاء فوري للقوات";
+        state.lastSummon = { by: actorName, reason, at: Date.now() };
+        lastSummonAt = state.lastSummon.at;
+        showSummonBanner(state.lastSummon);
+        persist(true);
+        return true;
+      }
+      return false;
+    }
+
+    function initCloud() {
+      if (!isFirebaseConfigured || typeof firebase === "undefined") return;
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        const database = firebase.database();
+        dbRef = database.ref("dark_army_top10_v2/state");
+
+        dbRef.on("value", (snap) => {
+          const val = snap.val();
+          if (val) {
+            if (val.lastSummon && val.lastSummon.at && val.lastSummon.at !== lastSummonAt) {
+              lastSummonAt = val.lastSummon.at;
+              showSummonBanner(val.lastSummon);
+            }
+            if (!state.alertActive && val.alertActive) playAlarm();
+
+            state = {
+              ...cloneInit(),
+              ...val,
+              messages: Array.isArray(val.messages) ? val.messages : [],
+              directMessages: Array.isArray(val.directMessages) ? val.directMessages : [],
+              decrees: Array.isArray(val.decrees) ? val.decrees : [],
+              courtCases: Array.isArray(val.courtCases) ? val.courtCases.map((c) => ({
+                ...c,
+                statements: Array.isArray(c.statements) ? c.statements : []
+              })) : [],
+              canaryTraps: Array.isArray(val.canaryTraps) ? val.canaryTraps.map((t) => ({
+                ...t,
+                copies: Array.isArray(t.copies) ? t.copies : []
+              })) : [],
+              ranks: Array.isArray(val.ranks) ? val.ranks : [],
+              fileGrants: Array.isArray(val.fileGrants) ? val.fileGrants : [],
+              files: Array.isArray(val.files) ? val.files : [],
+              mapLocations: val.mapLocations || {},
+              mapPoints: Array.isArray(val.mapPoints) ? val.mapPoints : [],
+              intruderLogs: Array.isArray(val.intruderLogs) ? val.intruderLogs : []
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            syncViews();
+            renderAll();
+          } else {
+            dbRef.set(state);
+          }
+        });
+
+        database.ref("dark_army_top10_v2/online").on("value", (snap) => {
+          onlineMap = snap.val() || {};
+          renderPresence();
+        });
+
+        database.ref("dark_army_top10_v2/typing").on("value", (snap) => {
+          typingMap = snap.val() || {};
+          renderTyping();
+        });
+
+        if (session) attachSessionRefs();
+      } catch (e) { console.warn(e); }
+    }
+
+    function attachSessionRefs() {
+      if (!isFirebaseConfigured || !session) return;
+      const database = firebase.database();
+      presenceRef = database.ref("dark_army_top10_v2/online/" + clientId);
+      presenceRef.set({ name: session.name, role: session.role, status: session.status || "متاح" });
+      presenceRef.onDisconnect().remove();
+      typingRef = database.ref("dark_army_top10_v2/typing/" + clientId);
+      typingRef.onDisconnect().remove();
+    }
+
+    function detachSessionRefs() {
+      if (presenceRef) { presenceRef.remove(); presenceRef = null; }
+      if (typingRef) { typingRef.remove(); typingRef = null; }
+    }
+
+    if (channel) {
+      channel.onmessage = (ev) => {
+        const d = ev.data;
+        if (!d) return;
+        if (d.type === "STATE" && !dbRef) {
+          state = d.state;
+          syncViews();
+          renderAll();
+        }
+        if (d.type === "PRESENCE" && !dbRef) {
+          if (d.info) onlineMap[d.clientId] = d.info;
+          else delete onlineMap[d.clientId];
+          renderPresence();
+        }
+        if (d.type === "TYPING" && !dbRef) {
+          if (d.info) typingMap[d.clientId] = d.info;
+          else delete typingMap[d.clientId];
+          renderTyping();
+        }
+      };
+    }
+
+    window.addEventListener("beforeunload", () => {
+      delete onlineMap[clientId];
+      delete typingMap[clientId];
+      if (channel) {
+        channel.postMessage({ type: "PRESENCE", clientId, info: null });
+        channel.postMessage({ type: "TYPING", clientId, info: null });
+      }
+      detachSessionRefs();
+    });
+
+    const accountSelect = document.getElementById("accountSelect");
+    accountSelect.innerHTML = ACCOUNTS.map((a) => `<option value="${a.id}">${a.name} (${a.defaultRank})</option>`).join("");
+
+    const loginView = document.getElementById("loginView");
+    const appView = document.getElementById("appView");
+    const systemLockoutView = document.getElementById("systemLockoutView");
+    const passInput = document.getElementById("passInput");
+    const loginError = document.getElementById("loginError");
+    const liveStatusSelect = document.getElementById("liveStatusSelect");
+
+    document.getElementById("togglePassBtn").addEventListener("click", () => {
+      const h = passInput.type === "password";
+      passInput.type = h ? "text" : "password";
+      document.getElementById("togglePassBtn").textContent = h ? "إخفاء" : "إظهار";
+    });
+
+    function getDeviceInfo() {
+      const ua = navigator.userAgent || "جهاز غير معروف";
+      let dev = "متصفح ويب";
+      if (/Android/i.test(ua)) dev = "Android";
+      else if (/iPhone|iPad/i.test(ua)) dev = "iOS";
+      else if (/Windows/i.test(ua)) dev = "Windows";
+      else if (/Mac/i.test(ua)) dev = "Mac";
+      return `${dev} — ${ua.slice(0, 65)}`;
+    }
+
+    function handleLogin() {
+      if (localStorage.getItem(INTRUDER_LOCK_KEY) || state.destroyed) {
+        syncViews();
+        return;
+      }
+      const acc = ACCOUNTS.find((a) => a.id === accountSelect.value);
+      const entered = passInput.value.trim();
+
+      if (!acc || entered !== acc.pass) {
+        const fails = Number(localStorage.getItem(FAILED_COUNT_KEY) || 0) + 1;
+        localStorage.setItem(FAILED_COUNT_KEY, String(fails));
+        if (fails >= 3) {
+          const info = { time: new Date().toLocaleString("ar-EG"), device: getDeviceInfo(), account: acc ? acc.name : "غير معروف" };
+          localStorage.setItem(INTRUDER_LOCK_KEY, JSON.stringify(info));
+          state.intruderLogs = [info, ...(state.intruderLogs || [])].slice(0, 40);
+          persist(true);
+          syncViews();
+          return;
+        }
+        loginError.textContent = `كلمة المرور غير صحيحة (${fails}/3 قبل القفل).`;
+        return;
+      }
+
+      localStorage.removeItem(FAILED_COUNT_KEY);
+      session = {
+        id: acc.id,
+        role: acc.id === "admin" ? "admin" : "member",
+        name: acc.name,
+        status: document.getElementById("statusSelect").value || "متاح"
+      };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      liveStatusSelect.value = session.status;
+      loginError.textContent = "";
+      passInput.value = "";
+      syncViews();
+      updateLocalPresence();
+      attachSessionRefs();
+      renderAll();
+    }
+
+    document.getElementById("loginBtn").addEventListener("click", handleLogin);
+    passInput.addEventListener("keydown", (e) => { if (e.key === "Enter") handleLogin(); });
+
+    document.getElementById("lockBtn").addEventListener("click", () => {
+      if (geoWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(geoWatchId);
+        geoWatchId = null;
+      }
+      detachSessionRefs();
+      session = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      updateLocalPresence();
+      syncViews();
+    });
+
+    function syncViews() {
+      if (state.destroyed) {
+        systemLockoutView.classList.remove("hidden");
+        loginView.classList.add("hidden");
+        appView.classList.add("hidden");
+        document.getElementById("lockoutTitle").textContent = "☢️ تم تفعيل التدمير الذاتي";
+        document.getElementById("lockoutDesc").textContent = `تم مسح البيانات وإغلاق النظام (${state.destroyedAt || "الآن"}).`;
+        document.getElementById("lockoutRecoveryBox").classList.remove("hidden");
+        return;
+      }
+      const intr = localStorage.getItem(INTRUDER_LOCK_KEY);
+      if (intr) {
+        const info = JSON.parse(intr);
+        systemLockoutView.classList.remove("hidden");
+        loginView.classList.add("hidden");
+        appView.classList.add("hidden");
+        document.getElementById("lockoutTitle").textContent = "🚨 مصيدة المتسللين مفعّلة";
+        document.getElementById("lockoutDesc").textContent = `تم قفل هذا الجهاز بعد 3 محاولات خاطئة (${info.time || ""}).`;
+        document.getElementById("lockoutRecoveryBox").classList.remove("hidden");
+        return;
+      }
+      systemLockoutView.classList.add("hidden");
+      if (!session) {
+        loginView.classList.remove("hidden");
+        appView.classList.add("hidden");
+      } else {
+        loginView.classList.add("hidden");
+        appView.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("recoverSystemBtn").addEventListener("click", () => {
+      const admin = ACCOUNTS.find((a) => a.id === "admin");
+      const val = document.getElementById("recoveryPassInput").value.trim();
+      if (!admin || val !== admin.pass) {
+        document.getElementById("recoveryError").textContent = "كلمة مرور القائد الأعلى غير صحيحة.";
+        return;
+      }
+      document.getElementById("recoveryError").textContent = "";
+      document.getElementById("recoveryPassInput").value = "";
+      localStorage.removeItem(INTRUDER_LOCK_KEY);
+      localStorage.removeItem(FAILED_COUNT_KEY);
+      if (state.destroyed) {
+        state = cloneInit();
+        persist(true);
+      }
+      syncViews();
+    });
+
+    function activateTab(tab) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".bnav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== "tab-" + tab));
+      if (tab === "map") {
+        setTimeout(() => {
+          ensureMap();
+          if (opsMapInstance) opsMapInstance.invalidateSize();
+          renderMap();
+        }, 80);
+      }
+    }
+
+    document.querySelectorAll(".tab-btn, .bnav-btn").forEach((b) => {
+      b.addEventListener("click", () => activateTab(b.dataset.tab));
+    });
+
+    /* --- 1. البيان الرسمي بختم ورقم --- */
+    document.getElementById("publishDecreeBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const body = document.getElementById("decreeTextInput").value.trim();
+      if (!body) return;
+      state.decreeCounter = Number(state.decreeCounter || 100) + 1;
+      const decree = {
+        id: "dec_" + Date.now(),
+        number: `مرسوم قيادي رقم #${state.decreeCounter}`,
+        stamp: "معتمد — قيادة جيش الظلام",
+        issuedBy: session.name,
+        body,
+        date: new Date().toLocaleString("ar-EG")
+      };
+      state.decrees = [decree, ...(state.decrees || [])].slice(0, 60);
+      document.getElementById("decreeTextInput").value = "";
+      playChime(780);
+      persist(true);
+    });
+
+    /* --- 2. المحكمة الداخلية --- */
+    document.getElementById("submitComplaintBtn").addEventListener("click", () => {
+      if (!session) return;
+      const defendant = document.getElementById("complaintDefendantSelect").value;
+      const reason = document.getElementById("complaintReasonInput").value.trim();
+      if (!defendant || !reason) return;
+      const newCase = {
+        id: "case_" + Date.now(),
+        caseNumber: `قضية #${(state.courtCases || []).length + 1}`,
+        plaintiff: session.name,
+        defendant,
+        reason,
+        status: "open",
+        statements: [
+          { by: session.name, roleLabel: "الشاكي", text: reason, time: new Date().toLocaleTimeString("ar-EG") }
+        ],
+        verdict: "",
+        closedAt: ""
+      };
+      state.courtCases = [newCase, ...(state.courtCases || [])].slice(0, 50);
+      document.getElementById("complaintReasonInput").value = "";
+      playChime(700);
+      persist(true);
+    });
+
+    window.addCourtStatement = function(caseId) {
+      if (!session) return;
+      const inp = document.getElementById("stmt_" + caseId);
+      if (!inp) return;
+      const text = inp.value.trim();
+      if (!text) return;
+      const c = (state.courtCases || []).find((x) => x.id === caseId);
+      if (!c || c.status !== "open") return;
+      const roleLabel = isLeader(session) ? "القائد الأعلى" : (session.name === c.plaintiff ? "الشاكي" : (session.name === c.defendant ? "المشكو في حقه" : "شاهد/عضو"));
+      c.statements = [...(c.statements || []), { by: session.name, roleLabel, text, time: new Date().toLocaleTimeString("ar-EG") }];
+      inp.value = "";
+      persist(true);
+    };
+
+    window.issueCourtVerdict = function(caseId) {
+      if (!isLeader(session)) return;
+      const inp = document.getElementById("verdict_" + caseId);
+      if (!inp) return;
+      const verdictText = inp.value.trim();
+      if (!verdictText) return;
+      const c = (state.courtCases || []).find((x) => x.id === caseId);
+      if (!c) return;
+      c.status = "closed";
+      c.verdict = verdictText;
+      c.closedAt = new Date().toLocaleString("ar-EG");
+      playChime(860);
+      persist(true);
+    };
+
+    /* --- 3. مصيدة التسريب (Canary Trap) --- */
+    document.getElementById("sendCanaryTrapBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const baseText = document.getElementById("canaryMsgInput").value.trim();
+      if (!baseText) return;
+
+      const targets = ACCOUNTS.filter((a) => a.name !== session.name);
+      const copies = [];
+      state.directMessages = Array.isArray(state.directMessages) ? state.directMessages : [];
+
+      targets.forEach((acc, idx) => {
+        const word = CANARY_CODEWORDS[(idx + Math.floor(Math.random() * CANARY_CODEWORDS.length)) % CANARY_CODEWORDS.length];
+        const num = Math.floor(10 + Math.random() * 89);
+        const token = `${word}-${num}`;
+        const personalizedMsg = `${baseText}\n[كود التأكيد الخاص بك: ${token}]`;
+
+        copies.push({
+          member: acc.name,
+          token,
+          fullText: personalizedMsg
+        });
+
+        state.directMessages.push({
+          from: session.name,
+          to: acc.name,
+          text: personalizedMsg,
+          time: new Date().toLocaleTimeString("ar-EG")
+        });
+      });
+
+      state.canaryTraps = [{
+        id: "trap_" + Date.now(),
+        baseText,
+        createdAt: new Date().toLocaleString("ar-EG"),
+        copies
+      }, ...(state.canaryTraps || [])].slice(0, 20);
+
+      document.getElementById("canaryMsgInput").value = "";
+      playChime(820);
+      persist(true);
+      alert("تم إرسال نسخة مميزة بكود مختلف لكل عضو في الرسائل الخاصة!");
+    });
+
+    document.getElementById("checkCanaryLeakBtn").addEventListener("click", () => {
+      const query = document.getElementById("canaryCheckInput").value.trim();
+      const resEl = document.getElementById("canaryCheckResult");
+      if (!query) return;
+
+      let matchedMember = null;
+      let matchedToken = null;
+      let matchedTrap = null;
+
+      for (const trap of (state.canaryTraps || [])) {
+        for (const cp of (trap.copies || [])) {
+          if (query.includes(cp.token) || cp.token.includes(query)) {
+            matchedMember = cp.member;
+            matchedToken = cp.token;
+            matchedTrap = trap.baseText;
+            break;
+          }
+        }
+        if (matchedMember) break;
+      }
+
+      if (matchedMember) {
+        resEl.style.color = "#fda4af";
+        resEl.textContent = `🚨 تم كشف المُسرِّب! النسخة دي (كود: ${matchedToken}) اتبعتت حصرياً إلى: (${matchedMember}) — بخصوص: "${matchedTrap}"`;
+      } else {
+        resEl.style.color = "#fde047";
+        resEl.textContent = "لم يتم العثور على مطابقة للكود ده في سجل مصيدة التسريب.";
+      }
+    });
+
+    function updateLocalPresence() {
+      if (!session) delete onlineMap[clientId];
+      else onlineMap[clientId] = { name: session.name, role: session.role, status: session.status || "متاح" };
+      if (channel) channel.postMessage({ type: "PRESENCE", clientId, info: onlineMap[clientId] || null });
+      renderPresence();
+    }
+
+    liveStatusSelect.addEventListener("change", () => {
+      if (!session) return;
+      session.status = liveStatusSelect.value;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      updateLocalPresence();
+      if (presenceRef) presenceRef.update({ status: session.status });
+    });
+
+    const msgInput = document.getElementById("msgInput");
+    let typingTimer = null;
+    msgInput.addEventListener("input", () => {
+      if (!session) return;
+      if (typingRef) typingRef.set({ name: session.name, at: Date.now() });
+      else {
+        typingMap[clientId] = { name: session.name, at: Date.now() };
+        if (channel) channel.postMessage({ type: "TYPING", clientId, info: typingMap[clientId] });
+        renderTyping();
+      }
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => {
+        if (typingRef) typingRef.remove();
+        else {
+          delete typingMap[clientId];
+          if (channel) channel.postMessage({ type: "TYPING", clientId, info: null });
+          renderTyping();
+        }
+      }, 1500);
+    });
+
+    window.setReply = function(sender, text) {
+      replyToMsg = { sender, text: text.slice(0, 65) };
+      const bar = document.getElementById("replyPreviewBar");
+      bar.classList.remove("hidden");
+      bar.innerHTML = `↩️ رد على <strong>${sender}</strong>: ${replyToMsg.text} <button type="button" class="mini-btn" onclick="clearReply()">إلغاء</button>`;
+    };
+
+    window.clearReply = function() {
+      replyToMsg = null;
+      document.getElementById("replyPreviewBar").classList.add("hidden");
+    };
+
+    window.revealSpoiler = function(el, encoded) {
+      el.textContent = decodeURIComponent(encoded);
+    };
+
+    function sendMsg() {
+      if (!session) return;
+      const isAdmin = isLeader(session);
+      if (state.chatLocked && !isAdmin) return;
+      const text = msgInput.value.trim();
+      if (!text) return;
+
+      if (applyScreenCommand(text, session.name, isAdmin)) {
+        msgInput.value = "";
+        clearReply();
+        return;
+      }
+
+      const type = (isAdmin && document.getElementById("msgTypeSelect").value === "urgent") ? "urgent" : "normal";
+      const spoiler = document.getElementById("msgSecretSelect").value === "spoiler";
+
+      state.messages = [...(state.messages || []), {
+        id: Date.now(),
+        sender: session.name,
+        rank: getUserRank(session.name),
+        type,
+        spoiler,
+        replyTo: replyToMsg,
+        text,
+        time: new Date().toLocaleTimeString("ar-EG")
+      }].slice(-120);
+
+      msgInput.value = "";
+      clearReply();
+      playChime(type === "urgent" ? 880 : 620);
+      persist(true);
+    }
+
+    document.getElementById("sendMsgBtn").addEventListener("click", sendMsg);
+    msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+    });
+
+    document.getElementById("dangerTriggerBtn").addEventListener("click", () => {
+      if (isLeader(session)) applyScreenCommand("خطر", session.name, true);
+    });
+    document.getElementById("safeTriggerBtn").addEventListener("click", () => {
+      if (isLeader(session)) applyScreenCommand("أمان", session.name, true);
+    });
+    document.getElementById("summonBtn").addEventListener("click", () => {
+      if (isLeader(session)) applyScreenCommand("استدعاء: نداء عاجل من القائد الأعلى", session.name, true);
+    });
+    document.getElementById("lockdownBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.chatLocked = !state.chatLocked;
+      persist(true);
+    });
+    document.getElementById("pinMsgBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const t = msgInput.value.trim();
+      if (!t) return;
+      state.pinnedAnnouncement = t;
+      msgInput.value = "";
+      persist(true);
+    });
+    document.getElementById("clearChatBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.messages = [];
+      persist(true);
+    });
+
+    function ensureMap() {
+      if (opsMapInstance || typeof L === "undefined") return;
+      const el = document.getElementById("opsMap");
+      if (!el) return;
+      opsMapInstance = L.map("opsMap").setView([30.032021, 31.110449], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(opsMapInstance);
+      opsMapLayerGroup = L.layerGroup().addTo(opsMapInstance);
+      opsMapInstance.on("click", (e) => {
+        if (session && isLeader(session)) {
+          document.getElementById("opPointCoordsInput").value = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+        }
+      });
+    }
+
+    document.getElementById("shareLocationBtn").addEventListener("click", () => {
+      if (!session || !navigator.geolocation) return;
+      document.getElementById("mapStatusText").textContent = "جاري التقاط موقعك الحي...";
+      if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
+      geoWatchId = navigator.geolocation.watchPosition((pos) => {
+        state.mapLocations[session.name] = {
+          name: session.name,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          time: new Date().toLocaleTimeString("ar-EG")
+        };
+        document.getElementById("mapStatusText").textContent = `يبث الآن (${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)})`;
+        persist(true);
+      }, () => {
+        document.getElementById("mapStatusText").textContent = "تعذر تحديد الموقع؛ فعّل GPS.";
+      }, { enableHighAccuracy: true });
+    });
+
+    document.getElementById("stopLocationBtn").addEventListener("click", () => {
+      if (geoWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(geoWatchId);
+        geoWatchId = null;
+      }
+      if (session && state.mapLocations) {
+        delete state.mapLocations[session.name];
+        persist(true);
+      }
+      document.getElementById("mapStatusText").textContent = "تم إيقاف البث.";
+    });
+
+    document.getElementById("addOpPointBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const title = document.getElementById("opPointTitleInput").value.trim();
+      const parts = document.getElementById("opPointCoordsInput").value.trim().split(/[,،\s]+/).map(Number).filter((n) => !Number.isNaN(n));
+      if (!title || parts.length < 2) return;
+      state.mapPoints = [{ title, lat: parts[0], lng: parts[1] }, ...(state.mapPoints || [])];
+      document.getElementById("opPointTitleInput").value = "";
+      document.getElementById("opPointCoordsInput").value = "";
+      persist(true);
+    });
+
+    function renderMap() {
+      const list = document.getElementById("mapMarkersList");
+      const locs = Object.values(state.mapLocations || {});
+      const pts = state.mapPoints || [];
+      if (list) {
+        list.innerHTML = [
+          ...locs.map((u) => `<div class="row-item"><div>📡 <strong>${u.name}</strong><br/><small>${u.lat.toFixed(5)}, ${u.lng.toFixed(5)} • ${u.time}</small></div></div>`),
+          ...pts.map((p) => `<div class="row-item"><div>🎯 <strong>${p.title}</strong><br/><small>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</small></div></div>`)
+        ].join("") || "<small>لا توجد مواقع أو نقاط بعد.</small>";
+      }
+      if (opsMapInstance && opsMapLayerGroup) {
+        opsMapLayerGroup.clearLayers();
+        const bounds = [];
+        locs.forEach((u) => {
+          L.circleMarker([u.lat, u.lng], { radius: 8, color: "#22c55e", fillOpacity: 0.85 }).bindPopup(`📡 ${u.name}`).addTo(opsMapLayerGroup);
+          bounds.push([u.lat, u.lng]);
+        });
+        pts.forEach((p) => {
+          L.marker([p.lat, p.lng]).bindPopup(`🎯 ${p.title}`).addTo(opsMapLayerGroup);
+          bounds.push([p.lat, p.lng]);
+        });
+        if (bounds.length) opsMapInstance.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
+      }
+    }
+
+    const dmTargetSelect = document.getElementById("dmTargetSelect");
+    dmTargetSelect.addEventListener("change", renderDMs);
+    document.getElementById("sendDmBtn").addEventListener("click", () => {
+      if (!session) return;
+      const to = dmTargetSelect.value;
+      const text = document.getElementById("dmInput").value.trim();
+      if (!to || !text) return;
+      state.directMessages = [...(state.directMessages || []), { from: session.name, to, text, time: new Date().toLocaleTimeString("ar-EG") }].slice(-150);
+      document.getElementById("dmInput").value = "";
+      persist(true);
+    });
+
+    function renderDMs() {
+      if (!session) return;
+      const prev = dmTargetSelect.value;
+      const others = ACCOUNTS.filter((a) => a.name !== session.name);
+      dmTargetSelect.innerHTML = others.map((a) => `<option value="${a.name}">${a.name}</option>`).join("");
+      if (prev && others.some((a) => a.name === prev)) dmTargetSelect.value = prev;
+      const peer = dmTargetSelect.value;
+      const box = document.getElementById("dmChatBox");
+      const list = (state.directMessages || []).filter((m) => (m.from === session.name && m.to === peer) || (m.from === peer && m.to === session.name));
+      box.innerHTML = list.map((m) => `<div class="msg-card"><div class="msg-head"><span class="msg-sender">${m.from}</span><span>${m.time || ""}</span></div><div class="msg-body">${m.text}</div></div>`).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById("assignRankBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const name = document.getElementById("memberNameInput").value;
+      const rank = document.getElementById("rankSelect").value;
+      state.ranks = [...(state.ranks || []).filter((r) => r.name !== name), { name, rank }];
+      persist(true);
+    });
+
+    document.getElementById("grantFileAccessBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const target = document.getElementById("grantMemberSelect").value;
+      state.fileGrants = Array.from(new Set([...(state.fileGrants || []), target]));
+      persist(true);
+    });
+
+    document.getElementById("revokeFileAccessBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const target = document.getElementById("grantMemberSelect").value;
+      state.fileGrants = (state.fileGrants || []).filter((x) => x !== target);
+      persist(true);
+    });
+
+    document.getElementById("addFileBtn").addEventListener("click", () => {
+      if (!hasFilePermission(session)) return;
+      const inp = document.getElementById("fileUploadInput");
+      const title = document.getElementById("fileTitleInput").value.trim();
+      const file = inp.files && inp.files[0];
+      if (file) {
+        if (file.size > 1500000) { alert("الحد الأقصى 1.5 ميجا."); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.files = [{ title: title || file.name, mime: file.type, dataUrl: reader.result, by: session.name }, ...(state.files || [])].slice(0, 20);
+          inp.value = "";
+          document.getElementById("fileTitleInput").value = "";
+          persist(true);
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+      if (!title) return;
+      state.files = [{ title, by: session.name }, ...(state.files || [])].slice(0, 20);
+      document.getElementById("fileTitleInput").value = "";
+      persist(true);
+    });
+
+    document.getElementById("toggleAlertBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.alertActive = !state.alertActive;
+      if (!state.alertActive) state.glitchActive = false;
+      if (state.alertActive) playAlarm();
+      persist(true);
+    });
+
+    document.getElementById("toggleGlitchBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.glitchActive = !state.glitchActive;
+      persist(true);
+    });
+
+    document.getElementById("clearIntrudersBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.intruderLogs = [];
+      persist(true);
+    });
+
+    document.getElementById("selfDestructBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const admin = ACCOUNTS.find((a) => a.id === "admin");
+      if (document.getElementById("selfDestructPassInput").value.trim() !== admin.pass) {
+        alert("كلمة مرور القائد الأعلى غير صحيحة.");
+        return;
+      }
+      state = { ...cloneInit(), destroyed: true, destroyedAt: new Date().toLocaleString("ar-EG") };
+      document.getElementById("selfDestructPassInput").value = "";
+      detachSessionRefs();
+      session = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      persist(true);
+      syncViews();
+    });
+
+    document.getElementById("soundToggleBtn").addEventListener("click", (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? "🔊 الصوت" : "🔇 مكتوم";
+    });
+
+    function renderPresence() {
+      const entries = Object.entries(onlineMap || {}).filter(([id]) => id !== clientId || session);
+      const count = Math.max(new Set(entries.map(([, u]) => u.name)).size, session ? 1 : 0);
+      document.getElementById("onlineCountBadge").textContent = `المتصلون: ${count}`;
+      document.getElementById("onlineUsersList").innerHTML = ACCOUNTS.map((acc) => {
+        const active = entries.find(([, u]) => u.name === acc.name);
+        const on = Boolean(active) || (session && session.name === acc.name);
+        const rank = getUserRank(acc.name);
+        const st = on ? ((active && active[1].status) || (session && session.status) || "متاح") : "غير متصل";
+        const dot = !on ? "offline" : (st === "في مهمة" ? "mission" : (st === "مشغول" ? "busy" : "available"));
+        return `<div class="row-item"><div><span class="dot ${dot}"></span><strong>${acc.name}</strong> <small>(${st})</small></div><span class="badge ${getRankClass(rank)}">${rank}</span></div>`;
+      }).join("");
+    }
+
+    function renderTyping() {
+      const typers = Object.entries(typingMap || {})
+        .filter(([id, info]) => id !== clientId && info && (Date.now() - (info.at || Date.now()) < 5000))
+        .map(([, info]) => info.name);
+      document.getElementById("typingBar").textContent = typers.length ? `${typers.join(" و ")} يكتب الآن...` : "";
+    }
+
+    function startRadar() {
+      const c = document.getElementById("tacticalRadarCanvas");
+      if (!c) return;
+      const ctx = c.getContext("2d");
+      const cx = c.width / 2, cy = c.height / 2, r = cx - 8;
+      function draw() {
+        radarAngle = (radarAngle + 0.035) % (Math.PI * 2);
+        const rgb = state.alertActive ? "244, 63, 94" : "56, 189, 248";
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = `rgba(${rgb}, 0.25)`;
+        ctx.lineWidth = 1;
+        [0.33, 0.66, 1].forEach((k) => { ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, Math.PI * 2); ctx.stroke(); });
+        ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
+        ctx.save();
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, radarAngle - 0.55, radarAngle); ctx.closePath();
+        ctx.fillStyle = `rgba(${rgb}, 0.28)`; ctx.fill();
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fillStyle = `rgb(${rgb})`; ctx.fill();
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+    }
+
+    function renderDecreesAndArchive() {
+      const decrees = Array.isArray(state.decrees) ? state.decrees : [];
+      const latestBox = document.getElementById("latestDecreeBox");
+      if (latestBox) {
+        if (decrees.length) {
+          const d = decrees[0];
+          latestBox.innerHTML = `
+            <div class="decree-card">
+              <div class="decree-header">
+                <span class="decree-num">${d.number} • ${d.date}</span>
+                <span class="official-stamp">${d.stamp}</span>
+              </div>
+              <div class="decree-body">${d.body}</div>
+            </div>
+          `;
+        } else {
+          latestBox.innerHTML = "<small>لا يوجد بيان رسمي صادر حتى الآن.</small>";
+        }
+      }
+
+      const archiveEl = document.getElementById("officialArchiveList");
+      if (archiveEl) {
+        const closedCases = (state.courtCases || []).filter((c) => c.status === "closed");
+        const decreesHtml = decrees.map((d) => `
+          <div class="decree-card">
+            <div class="decree-header">
+              <span class="decree-num">${d.number} • ${d.date}</span>
+              <span class="official-stamp">${d.stamp}</span>
+            </div>
+            <div class="decree-body">${d.body}</div>
+          </div>
+        `).join("");
+
+        const verdictsHtml = closedCases.map((c) => `
+          <div class="case-card closed">
+            <div class="case-head">
+              <strong>⚖️ حكم ${c.caseNumber} (${c.plaintiff} ضد ${c.defendant})</strong>
+              <span class="badge online">مغلق ومؤرشف • ${c.closedAt}</span>
+            </div>
+            <div class="verdict-box"><strong>الحكم النهائي:</strong> ${c.verdict}</div>
+          </div>
+        `).join("");
+
+        archiveEl.innerHTML = (decreesHtml + verdictsHtml) || "<small>الأرشيف الرسمي فارغ حالياً.</small>";
+      }
+    }
+
+    function renderCourt() {
+      const isAdmin = isLeader(session);
+      const defSel = document.getElementById("complaintDefendantSelect");
+      if (defSel) {
+        const prev = defSel.value;
+        const others = ACCOUNTS.filter((a) => a.name !== session.name);
+        defSel.innerHTML = others.map((a) => `<option value="${a.name}">${a.name}</option>`).join("");
+        if (prev && others.some((a) => a.name === prev)) defSel.value = prev;
+      }
+
+      const listEl = document.getElementById("courtCasesList");
+      if (!listEl) return;
+      const cases = Array.isArray(state.courtCases) ? state.courtCases : [];
+      if (!cases.length) {
+        listEl.innerHTML = "<small>لا توجد قضايا مرفوعة حالياً.</small>";
+        return;
+      }
+
+      listEl.innerHTML = cases.map((c) => {
+        const stmtsHtml = (c.statements || []).map((s) => `
+          <div class="statement-item">
+            <strong>${s.by} (${s.roleLabel})</strong> <small>• ${s.time}</small><br/>
+            ${s.text}
+          </div>
+        `).join("");
+
+        const openControls = c.status === "open" ? `
+          <div style="margin-top:8px;">
+            <input id="stmt_${c.id}" type="text" placeholder="اكتب أقوالك أو ردك في الجلسة..." style="margin-bottom:6px;" />
+            <button type="button" class="sky" style="min-height:36px;padding:7px 12px;" onclick="addCourtStatement('${c.id}')">إضافة إفادة للجلسة</button>
+          </div>
+          ${isAdmin ? `
+            <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+              <input id="verdict_${c.id}" type="text" placeholder="اكتب منطوق الحكم النهائي لإغلاق القضية وأرشفتها..." style="margin-bottom:6px;" />
+              <button type="button" class="gold" style="min-height:36px;padding:7px 12px;" onclick="issueCourtVerdict('${c.id}')">⚖️ إصدار الحكم وأرشفة القضية</button>
+            </div>
+          ` : ""}
+        ` : `<div class="verdict-box"><strong>⚖️ حكم القائد الأعلى (${c.closedAt}):</strong> ${c.verdict}</div>`;
+
+        return `
+          <div class="case-card ${c.status === "closed" ? "closed" : ""}">
+            <div class="case-head">
+              <strong>${c.caseNumber}: ${c.plaintiff} ضد ${c.defendant}</strong>
+              <span class="badge ${c.status === "open" ? "commander" : "online"}">${c.status === "open" ? "جلسة مفتوحة" : "صدر الحكم"}</span>
+            </div>
+            ${stmtsHtml}
+            ${openControls}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCanaryRecords() {
+      const box = document.getElementById("canaryRecordsList");
+      if (!box) return;
+      const traps = Array.isArray(state.canaryTraps) ? state.canaryTraps : [];
+      if (!traps.length) {
+        box.innerHTML = "<small>لم يتم إرسال أي مصيدة تسريب بعد.</small>";
+        return;
+      }
+      box.innerHTML = traps.slice(0, 5).map((t) => `
+        <div class="row-item" style="display:block;">
+          <div><strong>رسالة:</strong> ${t.baseText} <small>(${t.createdAt})</small></div>
+          <div style="margin-top:6px;font-size:12px;color:#bae6fd;">
+            ${(t.copies || []).map((c) => `• <strong>${c.member}:</strong> <code>${c.token}</code>`).join(" &nbsp;|&nbsp; ")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderAll() {
+      if (!session) return;
+      const isAdmin = isLeader(session);
+      const rank = getUserRank(session.name);
+      const canFiles = hasFilePermission(session);
+
+      document.body.classList.toggle("alarm-flash", Boolean(state.alertActive));
+      document.body.classList.toggle("glitch-mode", Boolean(state.glitchActive));
+      document.getElementById("screenFxOverlay").classList.toggle("active", Boolean(state.alertActive || state.glitchActive));
+      document.getElementById("alertBanner").classList.toggle("hidden", !state.alertActive);
+      document.getElementById("lockdownBanner").classList.toggle("hidden", !state.chatLocked);
+      msgInput.disabled = Boolean(state.chatLocked) && !isAdmin;
+      document.getElementById("sendMsgBtn").disabled = Boolean(state.chatLocked) && !isAdmin;
+
+      const pinEl = document.getElementById("pinnedBanner");
+      if (state.pinnedAnnouncement) {
+        pinEl.classList.remove("hidden");
+        pinEl.textContent = `📌 ${state.pinnedAnnouncement}`;
+      } else pinEl.classList.add("hidden");
+
+      const badge = document.getElementById("roleBadge");
+      badge.textContent = `${session.name} — ${rank}`;
+      badge.className = "badge " + getRankClass(rank);
+
+      ["adminDecreeForm", "adminMapPointForm", "msgTypeSelect", "dangerTriggerBtn", "safeTriggerBtn", "summonBtn", "lockdownBtn", "pinMsgBtn", "clearChatBtn", "adminFileGrantsBox"]
+        .forEach((id) => document.getElementById(id)?.classList.toggle("hidden", !isAdmin));
+      document.getElementById("lockdownBtn").textContent = state.chatLocked ? "فك التجميد" : "تجميد الشات";
+
+      ["ranksLockNotice", "secLockNotice"].forEach((id) => document.getElementById(id)?.classList.toggle("hidden", isAdmin));
+      ["adminRankControls", "adminSecControls"].forEach((id) => document.getElementById(id)?.classList.toggle("hidden", !isAdmin));
+
+      document.getElementById("filesAccessBanner").classList.toggle("hidden", canFiles);
+      document.getElementById("filesAuthorizedWorkspace").classList.toggle("hidden", !canFiles);
+
+      const nonAdmin = ACCOUNTS.filter((a) => a.id !== "admin");
+      const gSel = document.getElementById("grantMemberSelect");
+      const prevG = gSel.value;
+      gSel.innerHTML = nonAdmin.map((a) => `<option value="${a.name}">${a.name}</option>`).join("");
+      if (prevG && nonAdmin.some((a) => a.name === prevG)) gSel.value = prevG;
+      document.getElementById("grantedMembersList").textContent = (state.fileGrants || []).length
+        ? `المصرح لهم: ${(state.fileGrants || []).join("، ")}`
+        : "المصرح لهم: القائد الأعلى فقط.";
+
+      const chatBox = document.getElementById("chatBox");
+      chatBox.innerHTML = (state.messages || []).map((m) => {
+        const body = m.spoiler
+          ? `<span class="spoiler-box" onclick="revealSpoiler(this, '${encodeURIComponent(m.text)}')">🔒 رسالة مشفرة — اضغط للإظهار</span>`
+          : m.text;
+        return `
+          <div class="msg-card ${m.type === "urgent" ? "urgent" : ""}">
+            <div class="msg-head">
+              <span class="msg-sender">${m.type === "urgent" ? "🚨 " : ""}${m.sender} <span class="badge ${getRankClass(m.rank || "عضو")}">${m.rank || "عضو"}</span></span>
+              <span>${m.time || ""}</span>
+            </div>
+            ${m.replyTo ? `<div class="reply-quote">↩️ ${m.replyTo.sender}: ${m.replyTo.text}</div>` : ""}
+            <div class="msg-body">${body}</div>
+            <div class="msg-actions">
+              <button type="button" class="mini-btn" onclick='setReply(${JSON.stringify(m.sender)}, ${JSON.stringify(m.text)})'>↩️ رد</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      const mSel = document.getElementById("memberNameInput");
+      const prevM = mSel.value;
+      mSel.innerHTML = ACCOUNTS.map((a) => `<option value="${a.name}">${a.name}</option>`).join("");
+      if (prevM) mSel.value = prevM;
+
+      document.getElementById("ranksList").innerHTML = (state.ranks || []).map((r) => `
+        <div class="row-item"><strong>${r.name}</strong><span class="badge ${getRankClass(r.rank)}">${r.rank}</span></div>
+      `).join("");
+
+      document.getElementById("filesList").innerHTML = canFiles
+        ? ((state.files || []).map((f) => `
+            <div class="row-item">
+              <div>
+                <strong>📄 ${f.title}</strong> <small>(${f.by || ""})</small>
+                ${(f.mime || "").startsWith("image/") && f.dataUrl ? `<img class="file-preview-img" src="${f.dataUrl}" alt="${f.title}" />` : ""}
+              </div>
+              ${f.dataUrl ? `<a class="badge" href="${f.dataUrl}" download="${f.title}">تحميل</a>` : ""}
+            </div>
+          `).join("") || "<small>لا توجد ملفات.</small>")
+        : "";
+
+      document.getElementById("intruderLogList").innerHTML = (state.intruderLogs || []).length
+        ? (state.intruderLogs || []).map((l) => `<div class="row-item"><div>🚨 ${l.account || ""} — ${l.device || ""}<br/><small>${l.time || ""}</small></div></div>`).join("")
+        : "<small>لا توجد محاولات مسجلة.</small>";
+
+      document.getElementById("radarStateLabel").textContent = state.alertActive ? "خطر نشط" : (state.glitchActive ? "تشويش" : "مستقر");
+      document.getElementById("radarMsgCount").textContent = String((state.messages || []).length);
+
+      renderDecreesAndArchive();
+      renderCourt();
+      renderCanaryRecords();
+      renderMap();
+      renderPresence();
+      renderTyping();
+      renderDMs();
+    }
+
+    startRadar();
+    initCloud();
+    syncViews();
+    if (session && !state.destroyed && !localStorage.getItem(INTRUDER_LOCK_KEY)) {
+      liveStatusSelect.value = session.status || "متاح";
+      updateLocalPresence();
+      renderAll();
+    }
+  </script>
+</body>
+</html>
