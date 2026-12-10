@@ -1,0 +1,2587 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>المخابرات العامة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #050912;
+      --panel: rgba(13, 21, 36, 0.9);
+      --panel-2: rgba(20, 32, 54, 0.92);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --red: #e11d48;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --sky: #0ea5e9;
+      --gold: #eab308;
+      --border: rgba(56, 189, 248, 0.22);
+    }
+    * { box-sizing:border-box; font-family:'Cairo', Tahoma, Arial, sans-serif; }
+    body {
+      margin:0;
+      background-color:var(--bg);
+      background-image:
+        radial-gradient(circle at 15% 12%, rgba(14, 165, 233, 0.08), transparent 35%),
+        radial-gradient(circle at 85% 88%, rgba(234, 179, 8, 0.06), transparent 38%),
+        linear-gradient(rgba(14, 165, 233, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(14, 165, 233, 0.025) 1px, transparent 1px);
+      background-size:100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      color:var(--text);
+      min-height:100vh;
+      padding-bottom:72px;
+      overflow-x:hidden;
+    }
+    body.alarm-flash { animation:alarmFlash .55s infinite alternate; }
+    body.glitch-mode { animation:glitchShake .18s infinite; filter:contrast(1.22) saturate(1.25); }
+    body.no-copy { user-select:none; -webkit-user-select:none; }
+    @keyframes alarmFlash { 0%{box-shadow:inset 0 0 0 0 rgba(225,29,72,0)} 100%{box-shadow:inset 0 0 85px 22px rgba(225,29,72,.72)} }
+    @keyframes glitchShake { 0%{transform:translate(0,0)} 25%{transform:translate(-2px,1px)} 50%{transform:translate(2px,-1px)} 75%{transform:translate(-1px,-2px)} 100%{transform:translate(1px,2px)} }
+
+    #summonModal { position:fixed; inset:0; background:rgba(0,0,0,.86); backdrop-filter:blur(6px); z-index:120; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .summon-card { width:100%; max-width:430px; background:#0f172a; border:2px solid var(--red); border-radius:16px; padding:24px; text-align:center; box-shadow:0 0 35px rgba(225,29,72,.35); }
+    .hidden { display:none !important; }
+
+    .login-wrap, .lockout-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .card {
+      position:relative;
+      width:100%; max-width:455px;
+      background:var(--panel);
+      backdrop-filter:blur(14px);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:26px;
+      box-shadow:0 18px 45px rgba(0,0,0,.65);
+    }
+    .card::before, .card::after { content:""; position:absolute; width:14px; height:14px; border-color:var(--sky); border-style:solid; pointer-events:none; }
+    .card::before { top:-1px; right:-1px; border-width:2px 2px 0 0; border-top-right-radius:16px; }
+    .card::after { bottom:-1px; left:-1px; border-width:0 0 2px 2px; border-bottom-left-radius:16px; }
+
+    .brand-title { margin:0 0 6px; font-size:22px; font-weight:900; letter-spacing:-0.2px; }
+    .brand-tag { display:inline-block; font-size:11px; font-weight:700; color:#7dd3fc; background:rgba(14,165,233,.14); border:1px solid rgba(56,189,248,.38); padding:3px 10px; border-radius:999px; margin-bottom:10px; }
+    .sub { color:var(--muted); font-size:13px; margin-bottom:14px; }
+    label { display:block; margin-bottom:6px; font-size:12px; font-weight:600; color:#cbd5e1; }
+    input, select, textarea, button { width:100%; padding:11px 13px; border-radius:10px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); font-size:14px; margin-bottom:12px; outline:none; transition:border-color .2s, box-shadow .2s; }
+    input:focus, select:focus, textarea:focus { border-color:var(--sky); box-shadow:0 0 0 3px rgba(14,165,233,.14); }
+    .pass-row { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+    .pass-row input { flex:1; margin:0; }
+    .pass-row button { width:auto; margin:0; padding:11px 13px; font-size:12px; }
+    button { cursor:pointer; background:linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%); border:1px solid rgba(56,189,248,.4); font-weight:700; min-height:42px; color:#fff; }
+    button:hover:not(:disabled) { filter:brightness(1.08); box-shadow:0 4px 16px rgba(14,165,233,.28); }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    button.secondary { background:#1e293b; border-color:rgba(148,163,184,.25); }
+    button.green { background:linear-gradient(135deg, #10b981 0%, #047857 100%); border-color:rgba(16,185,129,.4); }
+    button.amber { background:linear-gradient(135deg, #f59e0b 0%, #b45309 100%); border-color:rgba(245,158,11,.4); }
+    button.sky { background:linear-gradient(135deg, #0284c7 0%, #0369a1 100%); }
+    .err { color:#fda4af; font-size:13px; margin-bottom:10px; min-height:18px; }
+    .ok-note { color:#6ee7b7; font-size:13px; margin-bottom:10px; }
+
+    .topbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:11px 18px; background:rgba(8, 13, 24, 0.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; }
+    .top-left { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .top-left strong { color:#38bdf8; font-size:16px; font-weight:900; text-shadow:0 0 12px rgba(56,189,248,.35); }
+    .badge { padding:4px 11px; border-radius:999px; font-size:12px; font-weight:700; background:#1e293b; border:1px solid var(--border); }
+    .badge.supreme { background:rgba(225,29,72,.22); color:#fecdd3; border-color:rgba(225,29,72,.5); }
+    .badge.commander { background:rgba(245,158,11,.2); color:#fde68a; border-color:rgba(245,158,11,.45); }
+    .badge.lieutenant { background:rgba(14,165,233,.2); color:#bae6fd; border-color:rgba(14,165,233,.45); }
+    .badge.member { background:rgba(16,185,129,.18); color:#a7f3d0; border-color:rgba(16,185,129,.4); }
+    .leader-seal { padding:4px 10px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(234,179,8,.16); color:#fde047; border:1px solid rgba(234,179,8,.45); }
+    .top-actions { display:flex; gap:8px; width:auto; }
+    .top-actions button { width:auto; margin:0; padding:7px 13px; font-size:12px; min-height:34px; }
+
+    .tabs { display:flex; gap:6px; padding:9px 18px; background:rgba(6, 10, 19, 0.88); border-bottom:1px solid var(--border); overflow-x:auto; }
+    .tabs button { width:auto; margin:0; padding:7px 15px; background:var(--panel); color:var(--muted); border:1px solid var(--border); white-space:nowrap; font-size:13px; min-height:36px; }
+    .tabs button.active { background:rgba(14,165,233,.18); color:#38bdf8; border-color:#38bdf8; box-shadow:0 0 14px rgba(14,165,233,.2); }
+    @media (max-width:780px) { .tabs { display:none; } }
+
+    .bottom-nav { position:fixed; bottom:0; left:0; right:0; display:flex; justify-content:space-around; gap:4px; padding:6px 8px; background:#070c17; border-top:1px solid var(--border); z-index:30; }
+    .bottom-nav button { flex:1; margin:0; padding:8px 4px; min-height:44px; font-size:12px; background:var(--panel); color:var(--muted); border:1px solid var(--border); border-radius:8px; }
+    .bottom-nav button.active { background:rgba(14,165,233,.22); color:#38bdf8; border-color:#38bdf8; }
+    @media (min-width:781px) { body { padding-bottom:24px; } .bottom-nav { display:none; } }
+
+    .container { max-width:1080px; margin:18px auto; padding:0 14px 32px; }
+    .grid-2 { display:grid; grid-template-columns:2fr 1fr; gap:14px; }
+    @media (max-width:780px) { .grid-2 { grid-template-columns:1fr; } }
+    .box {
+      position:relative;
+      background:var(--panel);
+      backdrop-filter:blur(12px);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:16px;
+      margin-bottom:14px;
+      box-shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+
+    .alert-banner { padding:12px 14px; border-radius:10px; margin-bottom:12px; background:rgba(225,29,72,.22); border:1px solid var(--red); color:#fecdd3; font-weight:bold; }
+    .device-alert-banner { padding:12px 14px; border-radius:10px; margin-bottom:12px; background:rgba(245,158,11,.18); border:1px solid var(--amber); color:#fde68a; font-size:13px; }
+    .pinned-banner { padding:10px 14px; border-radius:10px; margin-bottom:12px; background:rgba(14,165,233,.15); border:1px solid rgba(56,189,248,.4); color:#e0f2fe; font-size:13px; }
+    .locked-note { padding:10px 12px; border-radius:10px; background:rgba(225,29,72,.14); border:1px solid rgba(225,29,72,.4); color:#fda4af; font-size:13px; margin-bottom:12px; }
+
+    .chat-box { max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
+    .msg-card { padding:10px 12px; border-radius:10px; background:var(--panel-2); border:1px solid var(--border); }
+    .msg-card.urgent { border-color:var(--red); background:rgba(225,29,72,.14); }
+    .msg-head { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:4px; gap:8px; flex-wrap:wrap; }
+    .msg-sender { color:#7dd3fc; font-weight:bold; }
+    .msg-body { line-height:1.5; white-space:pre-wrap; word-break:break-word; }
+    .reply-quote { font-size:12px; color:#cbd5e1; background:rgba(15,23,42,.7); border-right:3px solid #38bdf8; padding:4px 8px; border-radius:6px; margin-bottom:6px; }
+    .spoiler-box { display:inline-block; background:#070b14; color:transparent; border:1px dashed #475569; border-radius:6px; padding:2px 8px; cursor:pointer; user-select:none; }
+    .spoiler-box.open { background:rgba(30,41,59,.9); color:#f8fafc; border-style:solid; }
+    .msg-actions { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+    .mini-btn { width:auto !important; margin:0 !important; padding:2px 8px !important; min-height:24px !important; font-size:11px !important; border-radius:6px !important; background:#1e293b !important; color:#cbd5e1 !important; border:1px solid #334155 !important; }
+    .typing-bar { min-height:20px; font-size:12px; color:#6ee7b7; margin-bottom:8px; }
+
+    .row-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 12px; border-radius:10px; background:var(--panel-2); border:1px solid var(--border); margin-bottom:8px; font-size:13px; flex-wrap:wrap; }
+    .row-item button, .row-item a { width:auto; margin:0; padding:5px 10px; font-size:12px; text-decoration:none; }
+    .inline-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .inline-actions button { width:auto; margin:0; }
+    .perm-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:8px; margin-bottom:12px; }
+    .perm-item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; background:var(--panel-2); border:1px solid var(--border); font-size:12px; }
+    .perm-item input { width:auto; margin:0; }
+
+    .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-left:6px; }
+    .dot.available { background:#10b981; box-shadow:0 0 8px #10b981; }
+    .dot.mission { background:#f59e0b; box-shadow:0 0 8px #f59e0b; }
+    .dot.busy { background:#ef4444; box-shadow:0 0 8px #ef4444; }
+    .dot.offline { background:#64748b; }
+    .file-preview-img { max-width:160px; max-height:110px; border-radius:8px; margin-top:8px; display:block; border:1px solid var(--border); }
+
+    #opsMap { height:330px; width:100%; border-radius:12px; border:1px solid var(--border); margin-bottom:12px; z-index:1; }
+    .radar-wrap { display:grid; grid-template-columns:210px 1fr; gap:16px; align-items:center; }
+    @media (max-width:720px) { .radar-wrap { grid-template-columns:1fr; justify-items:center; } }
+    #tacticalRadarCanvas { width:200px; height:200px; border-radius:50%; background:#040811; border:2px solid rgba(14,165,233,.45); box-shadow:0 0 22px rgba(14,165,233,.15); }
+    .bot-output { padding:12px; border-radius:10px; background:#070d19; border:1px solid var(--border); white-space:pre-wrap; line-height:1.6; font-size:13px; min-height:90px; }
+    .danger-zone { margin-top:16px; padding:14px; border-radius:12px; border:1px solid rgba(225,29,72,.55); background:rgba(136,19,55,.18); }
+    .voice-timer { font-size:20px; font-weight:bold; color:#fda4af; text-align:center; margin:8px 0 12px; }
+  </style>
+</head>
+<body>
+  <div id="summonModal" class="hidden">
+    <div class="summon-card">
+      <span class="brand-tag">نداء عمليات استخباراتي</span>
+      <h2 id="summonTitle" class="brand-title">نداء من القائد الأعلى</h2>
+      <p id="summonReason" class="sub">تم استدعاؤك إلى غرفة العمليات الآن.</p>
+      <button id="dismissSummonBtn" type="button">تأكيد الاستلام</button>
+    </div>
+  </div>
+
+  <section id="pendingApprovalView" class="lockout-wrap hidden">
+    <div class="card">
+      <span class="brand-tag">توقيع صوتي إجباري • 10 ثواني</span>
+      <h2 id="approvalTitle" class="brand-title">تسجيل البصمة الصوتية قبل الدخول</h2>
+      <p id="approvalDesc" class="sub">يجب تسجيل صوت مدته 10 ثوانٍ في كل محاولة دخول وإرساله للقائد الأعلى. لا يمكنك تخطي هذه الخطوة أو رؤية أي بيانات قبل الموافقة.</p>
+
+      <div id="approvalMetaBox" class="row-item" style="display:block;"></div>
+
+      <div id="voiceGateRecorderBox">
+        <div id="voiceCountdownLabel" class="voice-timer">المدة المطلوبة: 10 ثوانٍ</div>
+        <div class="inline-actions" style="margin-bottom:10px;">
+          <button id="startVoiceSignBtn" class="green" type="button">بدء تسجيل 10 ثوانٍ</button>
+          <button id="sendVoiceSignBtn" class="sky" type="button" disabled>إرسال التسجيل للقائد الأعلى</button>
+        </div>
+        <audio id="voicePreviewAudio" controls class="hidden" style="width:100%;margin-bottom:10px;"></audio>
+      </div>
+
+      <div id="voiceWaitingStatus" class="pinned-banner hidden">
+        تم إرسال التسجيل الصوتي للقائد الأعلى. بانتظار استماع القائد والموافقة على هذه الجلسة فقط...
+      </div>
+
+      <div id="approvalErr" class="err"></div>
+      <button id="cancelPendingBtn" class="secondary" type="button">إلغاء والعودة لتسجيل الدخول</button>
+    </div>
+  </section>
+
+  <section id="systemLockoutView" class="lockout-wrap hidden">
+    <div class="card">
+      <span class="brand-tag">حالة النظام الأمني</span>
+      <h2 id="lockoutTitle" class="brand-title">النظام مغلق</h2>
+      <p id="lockoutDesc" class="sub">تم قفل الوصول مؤقتاً.</p>
+      <div id="lockoutCountdownText" class="err" style="font-size:15px;"></div>
+      <div id="lockoutRecoveryBox" class="hidden">
+        <label for="recoveryPassInput">كلمة السر للقائد الأعلى لإعادة تفعيل النظام</label>
+        <input id="recoveryPassInput" type="password" placeholder="أدخل كلمة السر للقائد الأعلى" />
+        <div id="recoveryError" class="err"></div>
+        <button id="recoverSystemBtn" class="secondary" type="button">إعادة تشغيل النظام</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="loginView" class="login-wrap">
+    <div class="card">
+      <span class="brand-tag">جهاز المخابرات العامة • تصريح أمني</span>
+      <h1 class="brand-title">المخابرات العامة</h1>
+      <p class="sub">اختر الحساب والحالة وأدخل كلمة السر للدخول لغرفة العمليات</p>
+
+      <label for="accountSelect">الحساب</label>
+      <select id="accountSelect"></select>
+
+      <label for="statusSelect">الحالة</label>
+      <select id="statusSelect">
+        <option value="متاح">متاح</option>
+        <option value="في مهمة">في مهمة</option>
+        <option value="مشغول">مشغول</option>
+      </select>
+
+      <label for="passInput">كلمة السر</label>
+      <div class="pass-row">
+        <input id="passInput" type="password" autocomplete="off" placeholder="أدخل كلمة السر" />
+        <button id="togglePassBtn" class="secondary" type="button">إظهار</button>
+      </div>
+
+      <label for="otpInput">كود التحقق بخطوتين (اختياري للقائد الأعلى / مطلوب للأعضاء)</label>
+      <div class="pass-row">
+        <input id="otpInput" type="text" autocomplete="off" placeholder="كود من 6 أرقام" />
+        <button id="requestOtpBtn" class="sky" type="button">توليد كود</button>
+      </div>
+      <div id="otpStatusText" class="ok-note"></div>
+
+      <div id="forgotPassBox" class="hidden" style="padding:10px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;background:rgba(15,23,42,.55);">
+        <label for="securityAnswerInput">سؤال الأمان الإضافي: التحقق من رمز العمليات</label>
+        <input id="securityAnswerInput" type="text" placeholder="أدخل إجابة سؤال الأمان" />
+        <button id="verifySecurityAnsBtn" class="amber" type="button">تحقق من سؤال الأمان</button>
+        <div id="securityHintResult" class="ok-note"></div>
+      </div>
+
+      <div id="loginError" class="err"></div>
+      <button id="loginBtn" type="button">دخول غرفة العمليات</button>
+      <button id="toggleForgotBtn" class="secondary" type="button" style="margin-top:8px;">نسيت كلمة السر؟ (سؤال الأمان)</button>
+    </div>
+  </section>
+
+  <section id="appView" class="hidden">
+    <header class="topbar">
+      <div class="top-left">
+        <strong>المخابرات العامة</strong>
+        <span id="roleBadge" class="badge"></span>
+        <span id="leaderTopSeal" class="leader-seal hidden">ختم القائد الأعلى</span>
+        <span id="onlineCountBadge" class="badge">المتصلون: 1</span>
+      </div>
+      <div class="top-actions">
+        <button id="soundToggleBtn" class="secondary" type="button">الصوت</button>
+        <button id="lockBtn" class="secondary" type="button">خروج</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button type="button" class="tab-btn active" data-tab="ops">الشات والرادار</button>
+      <button type="button" class="tab-btn" data-tab="map">الخريطة الحية</button>
+      <button type="button" class="tab-btn" data-tab="dm">رسايل خاصة</button>
+      <button type="button" class="tab-btn" data-tab="ranks">الرتب والصلاحيات</button>
+      <button type="button" class="tab-btn" data-tab="files">الملفات السرية</button>
+      <button type="button" class="tab-btn" data-tab="bot">المساعد الذكي</button>
+      <button type="button" class="tab-btn" data-tab="security">الأمن والمراقبة</button>
+      <button type="button" class="tab-btn hidden" id="navApprovalsTab" data-tab="approvals">التوقيع الصوتي والطلبات</button>
+    </nav>
+
+    <main class="container">
+      <div id="alertBanner" class="alert-banner hidden">تنبيه أمني: حالة طوارئ</div>
+      <div id="newDeviceBanner" class="device-alert-banner hidden"></div>
+      <div id="twoFaBanner" class="pinned-banner hidden"></div>
+      <div id="pinnedBanner" class="pinned-banner hidden"></div>
+
+      <div id="tab-ops" class="tab-panel">
+        <div class="grid-2">
+          <div class="box">
+            <h3 style="margin:0 0 10px;">غرفة الاتصالات المباشرة</h3>
+            <div id="replyPreviewBar" class="pinned-banner hidden"></div>
+            <div id="lockdownBanner" class="locked-note hidden">الشات مجمّد مؤقتًا من القائد الأعلى</div>
+            <div id="readOnlyBanner" class="locked-note hidden">حسابك تحت وضع (قراءة فقط) مؤقتاً</div>
+            <div id="chatBox" class="chat-box"></div>
+            <div id="typingBar" class="typing-bar"></div>
+
+            <textarea id="msgInput" rows="2" placeholder="اكتب برقية أو أمر (خطر / أمان / تشويش / رادار / استدعاء: ...)"></textarea>
+
+            <div class="inline-actions" style="margin-bottom:10px;">
+              <select id="msgTypeSelect" style="width:auto;margin:0;flex:1;">
+                <option value="normal">عادي</option>
+                <option value="urgent">عاجل</option>
+              </select>
+              <select id="msgSecretSelect" style="width:auto;margin:0;flex:1;">
+                <option value="public">ظاهر</option>
+                <option value="spoiler">مخفي (بكليك)</option>
+              </select>
+              <select id="msgSealSelect" class="hidden" style="width:auto;margin:0;flex:1;">
+                <option value="sealed">بختم القائد</option>
+                <option value="unsealed">بدون ختم</option>
+              </select>
+            </div>
+
+            <div class="inline-actions">
+              <button id="sendMsgBtn" type="button">إرسال</button>
+              <button id="dangerTriggerBtn" class="amber hidden" type="button">خطر</button>
+              <button id="safeTriggerBtn" class="green hidden" type="button">أمان</button>
+              <button id="summonBtn" class="sky hidden" type="button">استدعاء</button>
+              <button id="lockdownBtn" class="amber hidden" type="button">تجميد الشات</button>
+              <button id="pinMsgBtn" class="sky hidden" type="button">تثبيت</button>
+              <button id="clearChatBtn" class="secondary hidden" type="button">مسح</button>
+            </div>
+          </div>
+
+          <div class="box">
+            <h3 style="margin:0 0 10px;">الضباط المتصلون الآن</h3>
+            <label for="liveStatusSelect">حالتك الآن</label>
+            <select id="liveStatusSelect">
+              <option value="متاح">متاح</option>
+              <option value="في مهمة">في مهمة</option>
+              <option value="مشغول">مشغول</option>
+            </select>
+            <div id="onlineUsersList"></div>
+          </div>
+        </div>
+
+        <div class="box">
+          <h3 style="margin:0 0 10px;">الرادار الاستخباراتي الحي</h3>
+          <div class="radar-wrap">
+            <canvas id="tacticalRadarCanvas" width="200" height="200"></canvas>
+            <div>
+              <p class="sub">مسح مستمر؛ يتحول إلى أحمر عند أمر <strong>خطر</strong> ويعود أخضر عند <strong>أمان</strong>.</p>
+              <div class="row-item"><span>حالة الرادار</span><strong id="radarStateLabel">مستقر</strong></div>
+              <div class="row-item"><span>عدد البرقيات</span><strong id="radarMsgCount">0</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-map" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="box">
+            <h3 style="margin:0 0 10px;">خريطة الرصد الحية</h3>
+            <div id="opsMap"></div>
+            <div class="inline-actions">
+              <button id="shareLocationBtn" class="green" type="button">بث موقعي الحي</button>
+              <button id="stopLocationBtn" class="secondary" type="button">إيقاف البث</button>
+            </div>
+            <p id="mapStatusText" class="sub" style="margin-top:8px;">الخريطة جاهزة.</p>
+          </div>
+          <div class="box">
+            <h3 style="margin:0 0 10px;">نقاط العمليات والأفراد</h3>
+            <div id="adminMapPointForm" class="hidden">
+              <label for="opPointTitleInput">اسم نقطة العمليات</label>
+              <input id="opPointTitleInput" type="text" placeholder="نقطة رصد 1" />
+              <label for="opPointCoordsInput">الإحداثيات (أو اضغط على الخريطة)</label>
+              <input id="opPointCoordsInput" type="text" placeholder="30.032021, 31.110449" />
+              <button id="addOpPointBtn" class="sky" type="button">إضافة نقطة</button>
+            </div>
+            <div id="mapMarkersList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-dm" class="tab-panel hidden">
+        <div class="box">
+          <h3 style="margin:0 0 10px;">قناة اتصال خاصة</h3>
+          <label for="dmTargetSelect">اختر العضو</label>
+          <select id="dmTargetSelect"></select>
+          <div id="dmChatBox" class="chat-box"></div>
+          <textarea id="dmInput" rows="2" placeholder="اكتب برقية خاصة..."></textarea>
+          <button id="sendDmBtn" class="sky" type="button">إرسال خاص</button>
+        </div>
+      </div>
+
+      <div id="tab-ranks" class="box tab-panel hidden">
+        <h3 style="margin:0 0 10px;">الرتب والصلاحيات المخصصة</h3>
+        <div id="ranksLockNotice" class="locked-note hidden">صلاحية القائد الأعلى فقط.</div>
+        <div id="adminRankControls">
+          <label for="memberNameInput">العضو</label>
+          <select id="memberNameInput"></select>
+          <label for="rankSelect">الرتبة</label>
+          <select id="rankSelect">
+            <option value="عضو">عضو</option>
+            <option value="ملازم">ملازم</option>
+            <option value="قائد ميداني">قائد ميداني</option>
+            <option value="قائد أعلى">قائد أعلى</option>
+          </select>
+
+          <label for="tempExpiryMinutesInput">صلاحية مؤقتة بالدقائق (0 = بدون انتهاء)</label>
+          <input id="tempExpiryMinutesInput" type="number" min="0" value="0" />
+
+          <div class="perm-item" style="margin-bottom:10px;">
+            <input id="readOnlyMemberChk" type="checkbox" />
+            <label for="readOnlyMemberChk" style="margin:0;color:var(--text);">وضع "قراءة فقط" مؤقت للعضو</label>
+          </div>
+
+          <div class="perm-item" style="margin-bottom:10px;">
+            <input id="allowExportMemberChk" type="checkbox" />
+            <label for="allowExportMemberChk" style="margin:0;color:var(--text);">السماح بتصدير/نسخ المحتوى لهذا العضو</label>
+          </div>
+
+          <label>صلاحيات مخصصة لكل زرار للعضو المحدد:</label>
+          <div id="buttonPermissionsGrid" class="perm-grid"></div>
+
+          <button id="assignRankBtn" type="button">حفظ الرتبة والصلاحيات</button>
+        </div>
+        <div id="ranksList"></div>
+      </div>
+
+      <div id="tab-files" class="box tab-panel hidden">
+        <h3 style="margin:0 0 10px;">الملفات السرية</h3>
+        <div id="filesAccessBanner" class="locked-note hidden">
+          الوصول للملفات مقتصر على القائد الأعلى ومن يمنحه تصريحاً فقط.
+        </div>
+        <div id="filesAuthorizedWorkspace">
+          <div id="adminFileGrantsBox" class="hidden" style="margin-bottom:14px;">
+            <label for="grantMemberSelect">منح أو سحب تصريح الملفات</label>
+            <div class="inline-actions">
+              <select id="grantMemberSelect" style="width:auto;margin:0;flex:1;"></select>
+              <button id="grantFileAccessBtn" class="green" type="button">منح تصريح</button>
+              <button id="revokeFileAccessBtn" class="secondary" type="button">سحب</button>
+            </div>
+            <div id="grantedMembersList" class="sub" style="margin-top:8px;"></div>
+          </div>
+
+          <label for="fileUploadInput">اختر ملفاً (حتى 1.5 ميجا)</label>
+          <input id="fileUploadInput" type="file" accept="image/*,.pdf,.txt,.doc,.docx" />
+          <label for="fileTitleInput">اسم الملف</label>
+          <input id="fileTitleInput" type="text" placeholder="اسم الملف" />
+          <button id="addFileBtn" type="button">إضافة</button>
+          <div id="filesList"></div>
+        </div>
+      </div>
+
+      <div id="tab-bot" class="box tab-panel hidden">
+        <h3 style="margin:0 0 8px;">المساعد الاستخباراتي للقائد</h3>
+        <p class="sub">يلخص البرقيات، ويكتب الأوامر، ويجاوب استفسارات الأعضاء.</p>
+
+        <label for="botPromptInput">سؤال أو موضوع للقائد / الأعضاء</label>
+        <textarea id="botPromptInput" rows="2" placeholder="مثال: لخص آخر رسائل أو اكتب أمر استدعاء وتأمين..."></textarea>
+
+        <div class="inline-actions" style="margin-bottom:12px;">
+          <button id="botSummarizeBtn" class="sky" type="button">تلخيص المحادثات</button>
+          <button id="botCommandsBtn" class="amber" type="button">كتابة أوامر</button>
+          <button id="botAnswerBtn" class="green" type="button">إجابة سؤال</button>
+        </div>
+
+        <div id="botOutputBox" class="bot-output">جاهز للمساعدة يا قائد.</div>
+      </div>
+
+      <div id="tab-security" class="box tab-panel hidden">
+        <h3 style="margin:0 0 10px;">الأمن والمراقبة والطوارئ</h3>
+        <div id="secLockNotice" class="locked-note hidden">صلاحية القائد الأعلى فقط.</div>
+        <div id="adminSecControls">
+          <div id="leaderLeakTrapBox" class="hidden" style="padding:14px;background:rgba(15,23,42,.75);border:1px solid #334155;border-radius:12px;margin-bottom:16px;">
+            <h3 style="margin:0 0 6px;">مصيدة التسريب (للقائد الأعلى فقط)</h3>
+            <p class="sub">يبعت نفس البرقية في الخاص لكل عضو بكود مختلف؛ لو اتسربت بره، افحص الكود هنا لتعرف مين سربها.</p>
+            <textarea id="leakMsgInput" rows="2" placeholder="اكتب البرقية السرية..."></textarea>
+            <button id="sendLeakTrapBtn" class="sky" type="button">إرسال نسخ مميزة لكل الأعضاء</button>
+
+            <label for="leakCheckInput" style="margin-top:10px;">فحص كود أو كلمة من التسريب</label>
+            <div class="inline-actions">
+              <input id="leakCheckInput" type="text" placeholder="صقر-42" style="flex:1;margin:0;" />
+              <button id="checkLeakBtn" class="amber" type="button">كشف المُسرِّب</button>
+            </div>
+            <div id="leakCheckResult" style="margin-top:8px;font-size:13px;font-weight:bold;"></div>
+            <div id="leakRecordsList" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="inline-actions" style="margin-bottom:12px;">
+            <button id="toggleAlertBtn" class="green" type="button">تبديل الإنذار</button>
+            <button id="toggleGlitchBtn" class="amber" type="button">تبديل التشويش</button>
+            <button id="freezeNonLeadersBtn" class="amber" type="button">تجميد كل غير القائد</button>
+            <button id="denyAllSessionsBtn" type="button">إنكار الكل (طرد وإعادة دخول)</button>
+          </div>
+
+          <div class="inline-actions" style="margin-bottom:12px;">
+            <select id="instantLockTargetSelect" style="width:auto;margin:0;flex:1;"></select>
+            <button id="instantLockAccountBtn" type="button">إغلاق فوري لحساب واحد</button>
+          </div>
+
+          <div class="inline-actions" style="margin-bottom:12px;">
+            <button id="clearIntrudersBtn" class="secondary" type="button">مسح سجل المتسللين</button>
+            <button id="clearLoginAttemptsBtn" class="secondary" type="button">مسح سجل محاولات الدخول</button>
+          </div>
+
+          <div class="danger-zone">
+            <h3 style="margin:0 0 6px;color:#fda4af;">التدمير الذاتي</h3>
+            <p class="sub">القائد يكتب كلمة السر، وكل البرقيات والملفات تتمسح من الموقع ويقفل على الكل.</p>
+            <input id="selfDestructPassInput" type="password" placeholder="كلمة السر للقائد الأعلى" />
+            <button id="selfDestructBtn" type="button">تنفيذ التدمير الذاتي</button>
+          </div>
+        </div>
+
+        <h3 style="margin:16px 0 10px;">سجل آخر 10 أفعال قبل أي حادثة أمان</h3>
+        <div id="lastTenActionsList"></div>
+
+        <h3 style="margin:16px 0 10px;">خريطة حرارية لأوقات نشاط كل عضو</h3>
+        <div id="activityHeatmapList"></div>
+
+        <h3 style="margin:16px 0 10px;">تتبع فتح الملفات ومرات الوصول</h3>
+        <div id="fileAccessAuditList"></div>
+
+        <h3 style="margin:16px 0 10px;">إشعارات محاولات دخول أقسام غير مصرح بها</h3>
+        <div id="unauthorizedSectionAlertsList"></div>
+
+        <h3 style="margin:16px 0 10px;">سجل محاولات الدخول المفصل</h3>
+        <div id="loginAttemptsLogList"></div>
+
+        <h3 style="margin:16px 0 10px;">سجل مصيدة المتسللين</h3>
+        <div id="intruderLogList"></div>
+      </div>
+
+      <div id="tab-approvals" class="box tab-panel hidden">
+        <h3 style="margin:0 0 10px;">التوقيع الصوتي (10 ثواني) والأجهزة</h3>
+        <p class="sub">كل دخول للعضو يتطلب تسجيلاً صوتياً جديداً (10 ثوانٍ) وموافقة القائد الأعلى في كل مرة دون استثناء.</p>
+
+        <h4 style="margin:12px 0 8px;">طلبات التوقيع الصوتي المعلقة</h4>
+        <div id="pendingRequestsList"></div>
+
+        <h4 style="margin:16px 0 8px;">الأجهزة المسجلة لكل عضو (إدارة وسحب الثقة والحد الأقصى)</h4>
+        <div id="trustedAndBannedList"></div>
+      </div>
+    </main>
+
+    <div class="bottom-nav">
+      <button type="button" class="bnav-btn active" data-tab="ops">الشات</button>
+      <button type="button" class="bnav-btn" data-tab="map">الخريطة</button>
+      <button type="button" class="bnav-btn" data-tab="dm">خاص</button>
+      <button type="button" class="bnav-btn" data-tab="ranks">الرتب</button>
+      <button type="button" class="bnav-btn" data-tab="security">الأمن</button>
+      <button type="button" class="bnav-btn hidden" id="bnavApprovalsTab" data-tab="approvals">الصوت</button>
+    </div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBuQIOUIU3XB2yndF8OFgBsVM7HZ6zngDY",
+      authDomain: "abdo-25078.firebaseapp.com",
+      databaseURL: "https://abdo-25078-default-rtdb.firebaseio.com",
+      projectId: "abdo-25078",
+      storageBucket: "abdo-25078.firebasestorage.app",
+      messagingSenderId: "268150811209",
+      appId: "1:268150811209:web:33abd4cf2a39d88adeed98",
+      measurementId: "G-D95B41NQ64"
+    };
+
+    const ACCOUNTS = [
+      {
+        id: "admin",
+        name: "قائد أعلى",
+        defaultRank: "قائد أعلى",
+        _k: [65, 98, 100, 111, 49, 50, 51, 55],
+        _s: [1592, 1604, 45, 55, 55],
+        expiresAt: null,
+        maxDevices: 5
+      },
+      {
+        id: "commander_1",
+        name: "قائد ميداني",
+        defaultRank: "قائد ميداني",
+        _k: [83, 104, 97, 100, 111, 119, 35, 56, 56, 50],
+        _s: [1606, 1605, 1585, 45, 56, 56],
+        expiresAt: Date.now() + 30 * 86400000,
+        maxDevices: 2
+      },
+      {
+        id: "lieutenant_1",
+        name: "ملازم",
+        defaultRank: "ملازم",
+        _k: [78, 105, 103, 104, 116, 42, 53, 49, 57],
+        _s: [1585, 1593, 1583, 45, 53, 49],
+        expiresAt: Date.now() + 30 * 86400000,
+        maxDevices: 2
+      },
+      {
+        id: "member_1",
+        name: "عضو",
+        defaultRank: "عضو",
+        _k: [71, 104, 111, 115, 116, 95, 51, 48, 52],
+        _s: [1587, 1607, 1605, 45, 51, 48],
+        expiresAt: Date.now() + 30 * 86400000,
+        maxDevices: 2
+      }
+    ];
+
+    async function sha256Hex(str) {
+      const data = new TextEncoder().encode(str || "");
+      if (window.crypto && window.crypto.subtle) {
+        const buf = await window.crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      let h = 2166136261;
+      for (let i = 0; i < data.length; i++) {
+        h ^= data[i];
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16).padStart(8, "0");
+    }
+
+    async function verifyAccountKey(acc, rawInput, field) {
+      if (!acc || !Array.isArray(acc[field])) return false;
+      const expected = String.fromCharCode(...acc[field]);
+      const hIn = await sha256Hex(rawInput);
+      const hEx = await sha256Hex(expected);
+      return hIn === hEx;
+    }
+
+    const BUTTON_PERMISSIONS = [
+      { key: "sendMsgBtn", label: "زر إرسال رسالة" },
+      { key: "shareLocationBtn", label: "زر بث الموقع" },
+      { key: "sendDmBtn", label: "زر إرسال خاص" },
+      { key: "addFileBtn", label: "زر إضافة ملف" },
+      { key: "botSummarizeBtn", label: "زر تلخيص البوت" },
+      { key: "botCommandsBtn", label: "زر أوامر البوت" }
+    ];
+
+    const LEAK_WORDS = ["صقر", "ذئب", "نمر", "شاهين", "رعد", "برق", "سهم", "فهد"];
+
+    const STORAGE_KEY = "gis_intel_v9_state";
+    const CHECKSUM_KEY = "gis_intel_v9_checksum";
+    const SESSION_KEY = "gis_intel_v9_session";
+    const PENDING_SESSION_KEY = "gis_intel_v9_pending";
+    const DEVICE_ID_KEY = "gis_intel_v9_device_id";
+    const INTRUDER_LOCK_KEY = "gis_intel_v9_intruder";
+    const FAILED_COUNT_KEY = "gis_intel_v9_fails";
+    const channel = ("BroadcastChannel" in window) ? new BroadcastChannel("gis_intel_v9_chan") : null;
+
+    const isFirebaseConfigured = Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL);
+
+    let dbRef = null;
+    let presenceRef = null;
+    let typingRef = null;
+    let soundEnabled = true;
+    let lastSummonAt = null;
+    let lastNewDeviceAlertAt = null;
+    let lastTwoFaAt = null;
+    let lastDenyAllAt = null;
+    let geoWatchId = null;
+    let opsMapInstance = null;
+    let opsMapLayerGroup = null;
+    let radarAngle = 0;
+    let replyToMsg = null;
+    let generatedOtpCode = null;
+    let countdownInterval = null;
+
+    let mediaRecorderObj = null;
+    let recordedChunks = [];
+    let recordedVoiceDataUrl = null;
+    let voiceTimerInterval = null;
+
+    function getOrCreateDeviceId() {
+      let id = localStorage.getItem(DEVICE_ID_KEY);
+      if (!id) {
+        id = "dev_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
+        localStorage.setItem(DEVICE_ID_KEY, id);
+      }
+      return id;
+    }
+
+    const deviceId = getOrCreateDeviceId();
+
+    const initialState = {
+      destroyed: false,
+      destroyedAt: "",
+      denyAllStamp: 0,
+      freezeAllNonLeaders: false,
+      lockedAccounts: [],
+      messages: [],
+      directMessages: [],
+      chatLocked: false,
+      pinnedAnnouncement: "",
+      lastSummon: null,
+      lastNewDeviceAlert: null,
+      lastTwoFaNotice: null,
+      leakTraps: [],
+      ranks: ACCOUNTS.map((a) => ({ name: a.name, rank: a.defaultRank, expiresAt: a.expiresAt })),
+      memberControls: {},
+      fileGrants: [],
+      files: [],
+      fileAccessLogs: [],
+      unauthorizedLogs: [],
+      activityHeatmap: {},
+      recentActions: [],
+      alertActive: false,
+      glitchActive: false,
+      mapLocations: {},
+      mapPoints: [],
+      intruderLogs: [],
+      loginAttempts: [],
+      pendingRequests: [],
+      trustedDevices: {},
+      rejectedAccounts: []
+    };
+
+    function cloneInit() { return JSON.parse(JSON.stringify(initialState)); }
+
+    function computeChecksum(obj) {
+      const str = JSON.stringify(obj);
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16);
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return cloneInit();
+        const savedSum = localStorage.getItem(CHECKSUM_KEY);
+        const parsed = JSON.parse(raw);
+        const actualSum = computeChecksum(parsed);
+        const base = { ...cloneInit(), ...parsed };
+        if (savedSum && savedSum !== actualSum) {
+          base.recentActions = [{
+            time: new Date().toLocaleString("ar-EG"),
+            actor: "النظام",
+            action: "تحذير: تم رصد تعديل يدوي في localStorage وتم تسجيله"
+          }, ...(base.recentActions || [])].slice(0, 10);
+        }
+        return base;
+      } catch {
+        return cloneInit();
+      }
+    }
+
+    let state = loadLocal();
+    let onlineMap = {};
+    let typingMap = {};
+    let session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+    let pendingUser = JSON.parse(sessionStorage.getItem(PENDING_SESSION_KEY) || "null");
+    let clientId = sessionStorage.getItem("gis_intel_v9_cid");
+    if (!clientId) {
+      clientId = "c_" + Math.random().toString(36).slice(2, 10);
+      sessionStorage.setItem("gis_intel_v9_cid", clientId);
+    }
+
+    function logAction(actor, action) {
+      const entry = {
+        time: new Date().toLocaleTimeString("ar-EG", { hour12: false }),
+        actor: actor || "النظام",
+        action
+      };
+      state.recentActions = [entry, ...(state.recentActions || [])].slice(0, 10);
+    }
+
+    function recordActivityHour(accountName) {
+      if (!accountName) return;
+      const hr = new Date().getHours();
+      state.activityHeatmap = state.activityHeatmap || {};
+      state.activityHeatmap[accountName] = state.activityHeatmap[accountName] || {};
+      state.activityHeatmap[accountName][hr] = (state.activityHeatmap[accountName][hr] || 0) + 1;
+
+      if (hr >= 2 && hr <= 5 && accountName !== "قائد أعلى") {
+        logAction(accountName, `تنبيه نشاط في وقت غريب (${hr}:00)`);
+        if (session && isLeader(session)) {
+          showSummonBanner({
+            by: "مراقبة النشاط الليلي",
+            reason: `الحساب (${accountName}) نشط في وقت متأخر/غريب (${hr}:00).`
+          });
+        }
+      }
+    }
+
+    function getUserRank(name) {
+      const f = (state.ranks || []).find((r) => r.name === name);
+      if (f && f.expiresAt && Date.now() > f.expiresAt) return "عضو";
+      if (f) return f.rank;
+      const a = ACCOUNTS.find((x) => x.name === name);
+      return a ? a.defaultRank : "عضو";
+    }
+
+    function isAccountExpired(accountName) {
+      const r = (state.ranks || []).find((x) => x.name === accountName);
+      if (r && r.expiresAt && Date.now() > r.expiresAt) return true;
+      const acc = ACCOUNTS.find((x) => x.name === accountName);
+      return Boolean(acc && acc.expiresAt && Date.now() > acc.expiresAt);
+    }
+
+    function getMemberCtrl(name) {
+      const c = (state.memberControls && state.memberControls[name]) || {};
+      return {
+        readOnly: Boolean(c.readOnly),
+        allowExport: Boolean(c.allowExport),
+        tempUntil: c.tempUntil || 0,
+        buttons: c.buttons || {}
+      };
+    }
+
+    function canUseButton(btnKey) {
+      if (!session) return false;
+      if (isLeader(session)) return true;
+      const ctrl = getMemberCtrl(session.name);
+      if (ctrl.tempUntil && Date.now() > ctrl.tempUntil) return false;
+      if (Object.prototype.hasOwnProperty.call(ctrl.buttons, btnKey)) return Boolean(ctrl.buttons[btnKey]);
+      return true;
+    }
+
+    function getRankClass(rank) {
+      if (rank === "قائد أعلى") return "supreme";
+      if (rank === "قائد ميداني") return "commander";
+      if (rank === "ملازم") return "lieutenant";
+      return "member";
+    }
+
+    function isLeader(u) {
+      return Boolean(u && (u.role === "admin" || getUserRank(u.name) === "قائد أعلى"));
+    }
+
+    function isAccountRejected(accountName) {
+      return Array.isArray(state.rejectedAccounts) && state.rejectedAccounts.includes(accountName);
+    }
+
+    function isAccountLockedInstant(accountName) {
+      return Array.isArray(state.lockedAccounts) && state.lockedAccounts.includes(accountName);
+    }
+
+    function hasFilePermission(u) {
+      if (!u) return false;
+      if (isLeader(u)) return true;
+      return Array.isArray(state.fileGrants) && state.fileGrants.includes(u.name);
+    }
+
+    function recordLoginAttempt(entry) {
+      state.loginAttempts = [entry, ...(state.loginAttempts || [])].slice(0, 80);
+    }
+
+    function triggerNewDeviceAlertToLeader(accountName, devLabel, timeStr) {
+      const alertObj = {
+        id: "dev_alert_" + Date.now(),
+        account: accountName,
+        device: devLabel,
+        deviceId,
+        time: timeStr,
+        at: Date.now()
+      };
+      state.lastNewDeviceAlert = alertObj;
+      lastNewDeviceAlertAt = alertObj.at;
+      if (session && isLeader(session)) {
+        playAlarm();
+        showSummonBanner({
+          by: "تنبيه دخول وتوقيع صوتي",
+          reason: `الحساب (${accountName}) أرسل طلب دخول من (${devLabel}) في (${timeStr}).`
+        });
+      }
+    }
+
+    function playChime(freq = 640) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.05;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 150);
+      } catch {}
+    }
+
+    function playAlarm() {
+      if (!soundEnabled) return;
+      playChime(940);
+      setTimeout(() => playChime(620), 170);
+      setTimeout(() => playChime(980), 340);
+    }
+
+    function persist(broadcast = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(CHECKSUM_KEY, computeChecksum(state));
+      if (dbRef) dbRef.set(state);
+      if (broadcast && channel) channel.postMessage({ type: "STATE", state });
+      evaluatePendingStatus();
+      renderAll();
+    }
+
+    function evaluatePendingStatus() {
+      if (!pendingUser) return;
+      if (isAccountRejected(pendingUser.name)) {
+        renderPendingScreen(true);
+        return;
+      }
+      const reqItem = (state.pendingRequests || []).find((r) => r.id === pendingUser.reqId);
+      if (reqItem && reqItem.decision === "approved") {
+        state.pendingRequests = (state.pendingRequests || []).filter((r) => r.id !== reqItem.id);
+        session = {
+          id: pendingUser.id,
+          role: "member",
+          name: pendingUser.name,
+          status: pendingUser.status || "متاح",
+          loginAt: Date.now()
+        };
+        pendingUser = null;
+        sessionStorage.removeItem(PENDING_SESSION_KEY);
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        logAction(session.name, "دخول معتمد بعد التوقيع الصوتي (جلسة واحدة)");
+        recordActivityHour(session.name);
+        liveStatusSelect.value = session.status;
+        persist(true);
+        syncViews();
+        updateLocalPresence();
+        attachSessionRefs();
+        renderAll();
+      } else if (reqItem && reqItem.decision === "rejected") {
+        document.getElementById("approvalErr").textContent = "تم رفض التوقيع الصوتي من القائد الأعلى؛ لا يمكنك الدخول.";
+        document.getElementById("voiceWaitingStatus").classList.add("hidden");
+      }
+    }
+
+    function renderPendingScreen(isRejected) {
+      if (!pendingUser) return;
+      const titleEl = document.getElementById("approvalTitle");
+      const descEl = document.getElementById("approvalDesc");
+      const metaEl = document.getElementById("approvalMetaBox");
+
+      if (isRejected || isAccountRejected(pendingUser.name)) {
+        titleEl.textContent = "تم رفض الحساب وإغلاقه بالكامل";
+        descEl.textContent = "تم رفض الحساب من القائد الأعلى ولا يمكن الدخول إليه.";
+      } else {
+        titleEl.textContent = "التوقيع الصوتي الإجباري (10 ثواني) — في كل دخول";
+        descEl.textContent = "سجّل صوتك لمدة 10 ثوانٍ كاملة وأرسله للقائد الأعلى. هذا الإجراء إلزامي في كل مرة تدخل فيها ولا يُحفظ جهاز موثوق.";
+      }
+
+      metaEl.innerHTML =
+        `<div><strong>الحساب:</strong> ${pendingUser.name}</div>` +
+        `<div><strong>الوقت:</strong> ${pendingUser.time}</div>` +
+        `<div><strong>الجهاز:</strong> ${pendingUser.device}</div>` +
+        `<div><strong>الموقع التقريبي:</strong> ${pendingUser.geo || "غير متوفر"}</div>`;
+    }
+
+    document.getElementById("startVoiceSignBtn").addEventListener("click", async () => {
+      const errEl = document.getElementById("approvalErr");
+      errEl.textContent = "";
+      recordedVoiceDataUrl = null;
+      recordedChunks = [];
+      document.getElementById("sendVoiceSignBtn").disabled = true;
+      document.getElementById("voicePreviewAudio").classList.add("hidden");
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorderObj = new MediaRecorder(stream);
+        mediaRecorderObj.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+        };
+        mediaRecorderObj.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(recordedChunks, { type: "audio/webm" });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            recordedVoiceDataUrl = reader.result;
+            const aud = document.getElementById("voicePreviewAudio");
+            aud.src = recordedVoiceDataUrl;
+            aud.classList.remove("hidden");
+            document.getElementById("sendVoiceSignBtn").disabled = false;
+            document.getElementById("voiceCountdownLabel").textContent = "اكتمل تسجيل 10 ثوانٍ — اضغط إرسال";
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        let left = 10;
+        document.getElementById("startVoiceSignBtn").disabled = true;
+        document.getElementById("voiceCountdownLabel").textContent = `جاري التسجيل... متبقي ${left} ثوانٍ`;
+        mediaRecorderObj.start();
+
+        voiceTimerInterval = setInterval(() => {
+          left -= 1;
+          if (left > 0) {
+            document.getElementById("voiceCountdownLabel").textContent = `جاري التسجيل... متبقي ${left} ثوانٍ`;
+          } else {
+            clearInterval(voiceTimerInterval);
+            if (mediaRecorderObj && mediaRecorderObj.state !== "inactive") mediaRecorderObj.stop();
+            document.getElementById("startVoiceSignBtn").disabled = false;
+          }
+        }, 1000);
+      } catch {
+        errEl.textContent = "تعذر تشغيل الميكروفون؛ يجب السماح بالمايك لإتمام التسجيل الإجباري 10 ثوانٍ.";
+      }
+    });
+
+    document.getElementById("sendVoiceSignBtn").addEventListener("click", () => {
+      if (!pendingUser || !recordedVoiceDataUrl) return;
+      const reqId = "vreq_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      pendingUser.reqId = reqId;
+      sessionStorage.setItem(PENDING_SESSION_KEY, JSON.stringify(pendingUser));
+
+      const reqItem = {
+        id: reqId,
+        accountId: pendingUser.id,
+        name: pendingUser.name,
+        deviceId,
+        device: pendingUser.device,
+        geo: pendingUser.geo || "",
+        time: pendingUser.time,
+        voiceDataUrl: recordedVoiceDataUrl,
+        decision: "pending"
+      };
+
+      state.pendingRequests = [reqItem, ...(state.pendingRequests || [])].slice(0, 30);
+      document.getElementById("voiceWaitingStatus").classList.remove("hidden");
+      document.getElementById("approvalErr").textContent = "";
+      triggerNewDeviceAlertToLeader(pendingUser.name, pendingUser.device, pendingUser.time);
+      persist(true);
+    });
+
+    function showSummonBanner(summonObj) {
+      if (!summonObj || !session) return;
+      playAlarm();
+      document.getElementById("summonTitle").textContent = `نداء من ${summonObj.by || "قائد أعلى"}`;
+      document.getElementById("summonReason").textContent = summonObj.reason || "استدعاء فوري إلى غرفة العمليات.";
+      document.getElementById("summonModal").classList.remove("hidden");
+    }
+
+    document.getElementById("dismissSummonBtn").addEventListener("click", () => {
+      document.getElementById("summonModal").classList.add("hidden");
+    });
+
+    function applyScreenCommand(rawText, actorName, isAdmin) {
+      const clean = (rawText || "").trim().toLowerCase();
+      if (!clean) return false;
+
+      if (clean === "خطر" || clean === "/خطر") {
+        if (!isAdmin) return false;
+        state.alertActive = true;
+        state.glitchActive = true;
+        logAction(actorName, "تفعيل حالة خطر");
+        playAlarm();
+        persist(true);
+        return true;
+      }
+      if (clean === "أمان" || clean === "امان" || clean === "/أمان" || clean === "/امان") {
+        if (!isAdmin) return false;
+        state.alertActive = false;
+        state.glitchActive = false;
+        logAction(actorName, "تفعيل حالة أمان");
+        playChime(520);
+        persist(true);
+        return true;
+      }
+      if (clean === "تشويش" || clean === "/تشويش") {
+        if (!isAdmin) return false;
+        state.glitchActive = !state.glitchActive;
+        logAction(actorName, "تبديل التشويش");
+        playChime(760);
+        persist(true);
+        return true;
+      }
+      if (clean === "رادار" || clean === "/رادار") {
+        activateTab("ops");
+        document.getElementById("tacticalRadarCanvas")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        playChime(700);
+        return true;
+      }
+      if (/^(استدعاء|نداء)(\s*[:\-]?\s*(.*))?$/i.test(rawText.trim())) {
+        if (!isAdmin) return false;
+        const reason = rawText.trim().replace(/^(استدعاء|نداء)\s*[:\-]?\s*/i, "").trim() || "استدعاء فوري للضباط";
+        state.lastSummon = { by: actorName, reason, at: Date.now() };
+        lastSummonAt = state.lastSummon.at;
+        logAction(actorName, `استدعاء: ${reason}`);
+        showSummonBanner(state.lastSummon);
+        persist(true);
+        return true;
+      }
+      return false;
+    }
+
+    function initCloud() {
+      if (!isFirebaseConfigured || typeof firebase === "undefined") return;
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        const database = firebase.database();
+        dbRef = database.ref("gis_intel_v9/state");
+
+        dbRef.on("value", (snap) => {
+          const val = snap.val();
+          if (val) {
+            if (val.denyAllStamp && val.denyAllStamp !== lastDenyAllAt) {
+              lastDenyAllAt = val.denyAllStamp;
+              if (session && !isLeader(session)) {
+                session = null;
+                sessionStorage.removeItem(SESSION_KEY);
+                syncViews();
+                return;
+              }
+            }
+            if (val.lastSummon && val.lastSummon.at && val.lastSummon.at !== lastSummonAt) {
+              lastSummonAt = val.lastSummon.at;
+              showSummonBanner(val.lastSummon);
+            }
+            if (val.lastTwoFaNotice && val.lastTwoFaNotice.at && val.lastTwoFaNotice.at !== lastTwoFaAt) {
+              lastTwoFaAt = val.lastTwoFaNotice.at;
+              if (session && isLeader(session)) playChime(820);
+            }
+            if (val.lastNewDeviceAlert && val.lastNewDeviceAlert.at && val.lastNewDeviceAlert.at !== lastNewDeviceAlertAt) {
+              lastNewDeviceAlertAt = val.lastNewDeviceAlert.at;
+              if (session && isLeader(session)) {
+                playAlarm();
+                showSummonBanner({
+                  by: "تنبيه دخول وتوقيع صوتي",
+                  reason: `الحساب (${val.lastNewDeviceAlert.account}) أرسل طلب دخول من (${val.lastNewDeviceAlert.device}) في (${val.lastNewDeviceAlert.time}).`
+                });
+              }
+            }
+            if (!state.alertActive && val.alertActive) playAlarm();
+
+            state = {
+              ...cloneInit(),
+              ...val,
+              lockedAccounts: Array.isArray(val.lockedAccounts) ? val.lockedAccounts : [],
+              messages: Array.isArray(val.messages) ? val.messages : [],
+              directMessages: Array.isArray(val.directMessages) ? val.directMessages : [],
+              leakTraps: Array.isArray(val.leakTraps) ? val.leakTraps : [],
+              ranks: Array.isArray(val.ranks) ? val.ranks : [],
+              memberControls: val.memberControls || {},
+              fileGrants: Array.isArray(val.fileGrants) ? val.fileGrants : [],
+              files: Array.isArray(val.files) ? val.files : [],
+              fileAccessLogs: Array.isArray(val.fileAccessLogs) ? val.fileAccessLogs : [],
+              unauthorizedLogs: Array.isArray(val.unauthorizedLogs) ? val.unauthorizedLogs : [],
+              activityHeatmap: val.activityHeatmap || {},
+              recentActions: Array.isArray(val.recentActions) ? val.recentActions : [],
+              mapLocations: val.mapLocations || {},
+              mapPoints: Array.isArray(val.mapPoints) ? val.mapPoints : [],
+              intruderLogs: Array.isArray(val.intruderLogs) ? val.intruderLogs : [],
+              loginAttempts: Array.isArray(val.loginAttempts) ? val.loginAttempts : [],
+              pendingRequests: Array.isArray(val.pendingRequests) ? val.pendingRequests : [],
+              trustedDevices: val.trustedDevices || {},
+              rejectedAccounts: Array.isArray(val.rejectedAccounts) ? val.rejectedAccounts : []
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            localStorage.setItem(CHECKSUM_KEY, computeChecksum(state));
+            evaluatePendingStatus();
+            syncViews();
+            renderAll();
+          } else {
+            dbRef.set(state);
+          }
+        });
+
+        database.ref("gis_intel_v9/online").on("value", (snap) => {
+          onlineMap = snap.val() || {};
+          renderPresence();
+          checkDuplicateAccountLocations();
+        });
+
+        database.ref("gis_intel_v9/typing").on("value", (snap) => {
+          typingMap = snap.val() || {};
+          renderTyping();
+        });
+
+        if (session) attachSessionRefs();
+      } catch (e) { console.warn(e); }
+    }
+
+    function checkDuplicateAccountLocations() {
+      if (!session || !isLeader(session)) return;
+      const entries = Object.values(onlineMap || {});
+      const byName = {};
+      entries.forEach((u) => {
+        if (!u || !u.name) return;
+        byName[u.name] = byName[u.name] || [];
+        byName[u.name].push(u);
+      });
+      Object.entries(byName).forEach(([accName, list]) => {
+        if (list.length > 1) {
+          showSummonBanner({
+            by: "مراقبة الجلسات المزدوجة",
+            reason: `الحساب (${accName}) نشط من أكثر من جلسة في نفس الوقت.`
+          });
+        }
+      });
+    }
+
+    function attachSessionRefs() {
+      if (!isFirebaseConfigured || !session) return;
+      const database = firebase.database();
+      presenceRef = database.ref("gis_intel_v9/online/" + clientId);
+      presenceRef.set({ name: session.name, role: session.role, status: session.status || "متاح", dev: deviceId });
+      presenceRef.onDisconnect().remove();
+      typingRef = database.ref("gis_intel_v9/typing/" + clientId);
+      typingRef.onDisconnect().remove();
+    }
+
+    function detachSessionRefs() {
+      if (presenceRef) { presenceRef.remove(); presenceRef = null; }
+      if (typingRef) { typingRef.remove(); typingRef = null; }
+    }
+
+    if (channel) {
+      channel.onmessage = (ev) => {
+        const d = ev.data;
+        if (!d) return;
+        if (d.type === "STATE" && !dbRef) {
+          state = d.state;
+          evaluatePendingStatus();
+          syncViews();
+          renderAll();
+        }
+        if (d.type === "PRESENCE" && !dbRef) {
+          if (d.info) onlineMap[d.clientId] = d.info;
+          else delete onlineMap[d.clientId];
+          renderPresence();
+        }
+        if (d.type === "TYPING" && !dbRef) {
+          if (d.info) typingMap[d.clientId] = d.info;
+          else delete typingMap[clientId];
+          renderTyping();
+        }
+      };
+    }
+
+    window.addEventListener("beforeunload", () => {
+      delete onlineMap[clientId];
+      delete typingMap[clientId];
+      if (channel) {
+        channel.postMessage({ type: "PRESENCE", clientId, info: null });
+        channel.postMessage({ type: "TYPING", clientId, info: null });
+      }
+      detachSessionRefs();
+    });
+
+    const accountSelect = document.getElementById("accountSelect");
+    accountSelect.innerHTML = ACCOUNTS.map((a) => `<option value="${a.id}">${a.name}</option>`).join("");
+
+    const loginView = document.getElementById("loginView");
+    const appView = document.getElementById("appView");
+    const pendingApprovalView = document.getElementById("pendingApprovalView");
+    const systemLockoutView = document.getElementById("systemLockoutView");
+    const passInput = document.getElementById("passInput");
+    const loginError = document.getElementById("loginError");
+    const liveStatusSelect = document.getElementById("liveStatusSelect");
+
+    document.getElementById("togglePassBtn").addEventListener("click", () => {
+      const h = passInput.type === "password";
+      passInput.type = h ? "text" : "password";
+      document.getElementById("togglePassBtn").textContent = h ? "إخفاء" : "إظهار";
+    });
+
+    document.getElementById("toggleForgotBtn").addEventListener("click", () => {
+      document.getElementById("forgotPassBox").classList.toggle("hidden");
+    });
+
+    document.getElementById("verifySecurityAnsBtn").addEventListener("click", async () => {
+      const acc = ACCOUNTS.find((a) => a.id === accountSelect.value);
+      const ans = document.getElementById("securityAnswerInput").value.trim();
+      const out = document.getElementById("securityHintResult");
+      if (!acc || !ans) {
+        out.textContent = "أدخل إجابة سؤال الأمان.";
+        return;
+      }
+      const ok = await verifyAccountKey(acc, ans, "_s");
+      if (ok) {
+        out.textContent = "تم التحقق من سؤال الأمان بنجاح. تواصل مع القائد الأعلى إذا نسيت كلمة السر.";
+      } else {
+        out.textContent = "إجابة سؤال الأمان غير صحيحة.";
+      }
+    });
+
+    document.getElementById("requestOtpBtn").addEventListener("click", () => {
+      const acc = ACCOUNTS.find((a) => a.id === accountSelect.value);
+      generatedOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+      document.getElementById("otpInput").value = generatedOtpCode;
+      state.lastTwoFaNotice = {
+        account: acc ? acc.name : "حساب",
+        code: generatedOtpCode,
+        time: new Date().toLocaleTimeString("ar-EG", { hour12: false }),
+        at: Date.now()
+      };
+      lastTwoFaAt = state.lastTwoFaNotice.at;
+      logAction(acc ? acc.name : "حساب", `طلب كود تحقق بخطوتين (${generatedOtpCode})`);
+      document.getElementById("otpStatusText").textContent = "تم توليد الكود وإدخاله تلقائياً.";
+      persist(true);
+    });
+
+    function getDeviceInfo() {
+      const ua = navigator.userAgent || "جهاز غير معروف";
+      let dev = "متصفح ويب";
+      if (/Android/i.test(ua)) dev = "Android";
+      else if (/iPhone|iPad/i.test(ua)) dev = "iOS";
+      else if (/Windows/i.test(ua)) dev = "Windows";
+      else if (/Mac/i.test(ua)) dev = "Mac";
+      return `${dev} — ${ua.slice(0, 50)}`;
+    }
+
+    function fetchApproxGeo(callback) {
+      if (!navigator.geolocation) {
+        callback("الموقع غير متاح");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => callback(`${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`),
+        () => callback("لم يُمنح إذن الموقع"),
+        { timeout: 2500 }
+      );
+    }
+
+    async function handleLogin() {
+      if (localStorage.getItem(INTRUDER_LOCK_KEY) || state.destroyed) {
+        syncViews();
+        return;
+      }
+      const acc = ACCOUNTS.find((a) => a.id === accountSelect.value);
+      const entered = passInput.value.trim();
+      const otpEntered = document.getElementById("otpInput").value.trim();
+      const devLabel = getDeviceInfo();
+      const nowStr = new Date().toLocaleString("ar-EG");
+
+      if (!acc) return;
+
+      if (acc.id !== "admin") {
+        if (isAccountLockedInstant(acc.name) || state.freezeAllNonLeaders) {
+          loginError.textContent = "هذا الحساب مغلق أو مجمّد حالياً.";
+          return;
+        }
+        if (isAccountExpired(acc.name)) {
+          loginError.textContent = "انتهت صلاحية هذا الحساب/الباسورد.";
+          return;
+        }
+      }
+
+      const passOk = await verifyAccountKey(acc, entered, "_k");
+
+      if (!passOk) {
+        recordLoginAttempt({
+          account: acc.name,
+          passwordUsed: entered ? "تم إدخال كلمة مرور" : "(فارغة)",
+          status: "فاشلة",
+          device: devLabel,
+          deviceId,
+          time: nowStr
+        });
+
+        const fails = Number(localStorage.getItem(FAILED_COUNT_KEY) || 0) + 1;
+        localStorage.setItem(FAILED_COUNT_KEY, String(fails));
+        if (fails >= 2) {
+          logAction(acc.name, `تنبيه: محاولات دخول خاطئة متكررة (${fails})`);
+        }
+        if (fails >= 3) {
+          const lockUntil = Date.now() + 60000;
+          const info = {
+            time: nowStr,
+            device: devLabel,
+            account: acc.name,
+            lockUntil
+          };
+          localStorage.setItem(INTRUDER_LOCK_KEY, JSON.stringify(info));
+          state.intruderLogs = [info, ...(state.intruderLogs || [])].slice(0, 40);
+          logAction(acc.name, "قفل الحساب بعد 3 محاولات خاطئة (عداد 60 ثانية)");
+          persist(true);
+          syncViews();
+          return;
+        }
+        persist(true);
+        loginError.textContent = `كلمة السر غير صحيحة (${fails}/3 قبل القفل).`;
+        return;
+      }
+
+      if (acc.id !== "admin" && (!generatedOtpCode || otpEntered !== generatedOtpCode)) {
+        loginError.textContent = "اضغط (توليد كود) أولاً وأدخل كود التحقق الصحيح.";
+        return;
+      }
+
+      localStorage.removeItem(FAILED_COUNT_KEY);
+      loginError.textContent = "";
+      passInput.value = "";
+      document.getElementById("otpInput").value = "";
+      generatedOtpCode = null;
+      const chosenStatus = document.getElementById("statusSelect").value || "متاح";
+
+      fetchApproxGeo((geoText) => {
+        if (acc.id === "admin") {
+          recordLoginAttempt({
+            account: acc.name,
+            passwordUsed: "تم التحقق",
+            status: `ناجحة (${geoText})`,
+            device: devLabel,
+            deviceId,
+            time: nowStr
+          });
+          logAction(acc.name, "دخول القائد الأعلى");
+          recordActivityHour(acc.name);
+          session = {
+            id: acc.id,
+            role: "admin",
+            name: acc.name,
+            status: chosenStatus,
+            geo: geoText
+          };
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+          liveStatusSelect.value = session.status;
+          persist(true);
+          syncViews();
+          updateLocalPresence();
+          attachSessionRefs();
+          renderAll();
+          return;
+        }
+
+        recordLoginAttempt({
+          account: acc.name,
+          passwordUsed: "تم التحقق",
+          status: `بانتظار توقيع صوتي 10ث (${geoText})`,
+          device: devLabel,
+          deviceId,
+          time: nowStr
+        });
+
+        pendingUser = {
+          id: acc.id,
+          name: acc.name,
+          status: chosenStatus,
+          deviceId,
+          device: devLabel,
+          geo: geoText,
+          time: nowStr
+        };
+        sessionStorage.setItem(PENDING_SESSION_KEY, JSON.stringify(pendingUser));
+        recordedVoiceDataUrl = null;
+        document.getElementById("sendVoiceSignBtn").disabled = true;
+        document.getElementById("voiceWaitingStatus").classList.add("hidden");
+        document.getElementById("voicePreviewAudio").classList.add("hidden");
+        document.getElementById("voiceCountdownLabel").textContent = "المدة المطلوبة: 10 ثوانٍ";
+        document.getElementById("approvalErr").textContent = "";
+        renderPendingScreen(false);
+        persist(true);
+        syncViews();
+      });
+    }
+
+    document.getElementById("loginBtn").addEventListener("click", handleLogin);
+    passInput.addEventListener("keydown", (e) => { if (e.key === "Enter") handleLogin(); });
+
+    document.getElementById("cancelPendingBtn").addEventListener("click", () => {
+      pendingUser = null;
+      sessionStorage.removeItem(PENDING_SESSION_KEY);
+      syncViews();
+    });
+
+    document.getElementById("lockBtn").addEventListener("click", () => {
+      if (geoWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(geoWatchId);
+        geoWatchId = null;
+      }
+      detachSessionRefs();
+      session = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      updateLocalPresence();
+      syncViews();
+    });
+
+    function startLockCountdown(lockUntil) {
+      if (countdownInterval) clearInterval(countdownInterval);
+      const el = document.getElementById("lockoutCountdownText");
+      function tick() {
+        const rem = Math.max(0, Math.ceil((lockUntil - Date.now()) / 1000));
+        if (rem > 0) {
+          el.textContent = `العداد التنازلي قبل فك القفل التلقائي: ${rem} ثانية`;
+        } else {
+          clearInterval(countdownInterval);
+          localStorage.removeItem(INTRUDER_LOCK_KEY);
+          localStorage.removeItem(FAILED_COUNT_KEY);
+          syncViews();
+        }
+      }
+      tick();
+      countdownInterval = setInterval(tick, 1000);
+    }
+
+    function syncViews() {
+      if (state.destroyed) {
+        systemLockoutView.classList.remove("hidden");
+        pendingApprovalView.classList.add("hidden");
+        loginView.classList.add("hidden");
+        appView.classList.add("hidden");
+        document.getElementById("lockoutTitle").textContent = "تم تفعيل التدمير الذاتي";
+        document.getElementById("lockoutDesc").textContent = `تم مسح كل البرقيات والملفات وإغلاق النظام (${state.destroyedAt || "الآن"}).`;
+        document.getElementById("lockoutCountdownText").textContent = "";
+        document.getElementById("lockoutRecoveryBox").classList.remove("hidden");
+        return;
+      }
+      const intr = localStorage.getItem(INTRUDER_LOCK_KEY);
+      if (intr) {
+        const info = JSON.parse(intr);
+        systemLockoutView.classList.remove("hidden");
+        pendingApprovalView.classList.add("hidden");
+        loginView.classList.add("hidden");
+        appView.classList.add("hidden");
+        document.getElementById("lockoutTitle").textContent = "قفل مؤقت بعد 3 محاولات خاطئة";
+        document.getElementById("lockoutDesc").textContent = `(${info.time || ""}) — ${info.device || ""}`;
+        document.getElementById("lockoutRecoveryBox").classList.remove("hidden");
+        if (info.lockUntil) startLockCountdown(info.lockUntil);
+        return;
+      }
+      if (countdownInterval) clearInterval(countdownInterval);
+      systemLockoutView.classList.add("hidden");
+
+      if (pendingUser && !session) {
+        renderPendingScreen(isAccountRejected(pendingUser.name));
+        pendingApprovalView.classList.remove("hidden");
+        loginView.classList.add("hidden");
+        appView.classList.add("hidden");
+        return;
+      }
+
+      pendingApprovalView.classList.add("hidden");
+      if (!session) {
+        loginView.classList.remove("hidden");
+        appView.classList.add("hidden");
+      } else {
+        loginView.classList.add("hidden");
+        appView.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("recoverSystemBtn").addEventListener("click", async () => {
+      const admin = ACCOUNTS.find((a) => a.id === "admin");
+      const val = document.getElementById("recoveryPassInput").value.trim();
+      const ok = await verifyAccountKey(admin, val, "_k");
+      if (!ok) {
+        document.getElementById("recoveryError").textContent = "كلمة السر للقائد الأعلى غير صحيحة.";
+        return;
+      }
+      document.getElementById("recoveryError").textContent = "";
+      document.getElementById("recoveryPassInput").value = "";
+      localStorage.removeItem(INTRUDER_LOCK_KEY);
+      localStorage.removeItem(FAILED_COUNT_KEY);
+      if (state.destroyed) {
+        state = cloneInit();
+        persist(true);
+      }
+      syncViews();
+    });
+
+    function activateTab(tab) {
+      if ((tab === "approvals" || tab === "security" || tab === "ranks") && !isLeader(session)) {
+        state.unauthorizedLogs = [{
+          time: new Date().toLocaleString("ar-EG"),
+          account: session ? session.name : "غير معروف",
+          section: tab
+        }, ...(state.unauthorizedLogs || [])].slice(0, 30);
+        logAction(session ? session.name : "مجهول", `محاولة فتح قسم غير مصرح به: ${tab}`);
+        persist(true);
+        return;
+      }
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".bnav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== "tab-" + tab));
+      if (tab === "map") {
+        setTimeout(() => {
+          ensureMap();
+          if (opsMapInstance) opsMapInstance.invalidateSize();
+          renderMap();
+        }, 80);
+      }
+    }
+
+    document.querySelectorAll(".tab-btn, .bnav-btn").forEach((b) => {
+      b.addEventListener("click", () => activateTab(b.dataset.tab));
+    });
+
+    window.approveVoiceRequest = function(reqId) {
+      if (!isLeader(session)) return;
+      const req = (state.pendingRequests || []).find((r) => r.id === reqId);
+      if (!req) return;
+      req.decision = "approved";
+      state.trustedDevices = state.trustedDevices || {};
+      const accCfg = ACCOUNTS.find((a) => a.name === req.name);
+      const maxDev = (accCfg && accCfg.maxDevices) || 3;
+      const curList = Array.isArray(state.trustedDevices[req.name]) ? state.trustedDevices[req.name] : [];
+      const filtered = curList.filter((d) => d.deviceId !== req.deviceId);
+      state.trustedDevices[req.name] = [{
+        deviceId: req.deviceId,
+        device: req.device,
+        approvedAt: new Date().toLocaleString("ar-EG")
+      }, ...filtered].slice(0, maxDev);
+      logAction(session.name, `موافقة صوتية على دخول ${req.name}`);
+      persist(true);
+    };
+
+    window.rejectVoiceRequest = function(reqId) {
+      if (!isLeader(session)) return;
+      const req = (state.pendingRequests || []).find((r) => r.id === reqId);
+      if (!req) return;
+      req.decision = "rejected";
+      state.rejectedAccounts = Array.from(new Set([...(state.rejectedAccounts || []), req.name]));
+      logAction(session.name, `رفض وحظر الحساب ${req.name}`);
+      persist(true);
+    };
+
+    window.revokeTrustedDevice = function(accountName, devId) {
+      if (!isLeader(session)) return;
+      const list = (state.trustedDevices && state.trustedDevices[accountName]) || [];
+      state.trustedDevices[accountName] = list.filter((d) => d.deviceId !== devId);
+      logAction(session.name, `سحب الثقة من جهاز للحساب ${accountName}`);
+      persist(true);
+    };
+
+    window.unbanRejectedAccount = function(accountName) {
+      if (!isLeader(session)) return;
+      state.rejectedAccounts = (state.rejectedAccounts || []).filter((x) => x !== accountName);
+      persist(true);
+    };
+
+    function renderApprovalsTab() {
+      const isAdmin = isLeader(session);
+      document.getElementById("navApprovalsTab")?.classList.toggle("hidden", !isAdmin);
+      document.getElementById("bnavApprovalsTab")?.classList.toggle("hidden", !isAdmin);
+
+      if (!isAdmin) {
+        const activePanel = document.querySelector(".tab-panel:not(.hidden)");
+        if (activePanel && activePanel.id === "tab-approvals") activateTab("ops");
+        return;
+      }
+
+      const pendingList = document.getElementById("pendingRequestsList");
+      const reqs = (state.pendingRequests || []).filter((r) => r.decision === "pending");
+      if (!reqs.length) {
+        pendingList.innerHTML = `<div class="row-item"><small>لا توجد طلبات توقيع صوتي معلقة حالياً.</small></div>`;
+      } else {
+        pendingList.innerHTML = reqs.map((r) => `
+          <div class="row-item" style="display:block;">
+            <div>
+              <strong>${r.name}</strong> • <small>${r.time}</small><br/>
+              <small>الجهاز: ${r.device} | الموقع: ${r.geo || ""}</small>
+            </div>
+            ${r.voiceDataUrl ? `<audio controls src="${r.voiceDataUrl}" style="width:100%;margin:8px 0;"></audio>` : ""}
+            <div class="inline-actions">
+              <button type="button" class="green" onclick="approveVoiceRequest('${r.id}')">موافقة (لهذه المرة فقط)</button>
+              <button type="button" onclick="rejectVoiceRequest('${r.id}')">رفض</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      const trustedObj = state.trustedDevices || {};
+      const trustedRows = [];
+      Object.entries(trustedObj).forEach(([accName, devs]) => {
+        (devs || []).forEach((d) => {
+          trustedRows.push(`
+            <div class="row-item">
+              <div>
+                <strong>${accName}</strong> — <span class="badge">جهاز مسجل</span><br/>
+                <small>${d.device} • ${d.approvedAt || ""}</small>
+              </div>
+              <button type="button" class="secondary" onclick="revokeTrustedDevice('${accName}', '${d.deviceId}')">سحب الثقة</button>
+            </div>
+          `);
+        });
+      });
+
+      const bannedRows = (state.rejectedAccounts || []).map((accName) => `
+        <div class="row-item">
+          <div>
+            <strong>${accName}</strong> — <span class="badge" style="background:rgba(225,29,72,.25);color:#fecdd3;">مرفوض ومقفل</span>
+          </div>
+          <button type="button" class="secondary" onclick="unbanRejectedAccount('${accName}')">فك الحظر</button>
+        </div>
+      `);
+
+      const combined = [...bannedRows, ...trustedRows];
+      document.getElementById("trustedAndBannedList").innerHTML = combined.length
+        ? combined.join("")
+        : `<div class="row-item"><small>لا توجد أجهزة مسجلة أو حسابات مرفوضة بعد.</small></div>`;
+    }
+
+    function renderButtonPermissionsEditor() {
+      const grid = document.getElementById("buttonPermissionsGrid");
+      const targetName = document.getElementById("memberNameInput").value;
+      const ctrl = getMemberCtrl(targetName);
+      document.getElementById("readOnlyMemberChk").checked = ctrl.readOnly;
+      document.getElementById("allowExportMemberChk").checked = ctrl.allowExport;
+
+      grid.innerHTML = BUTTON_PERMISSIONS.map((bp) => {
+        const checked = Object.prototype.hasOwnProperty.call(ctrl.buttons, bp.key) ? Boolean(ctrl.buttons[bp.key]) : true;
+        return `
+          <label class="perm-item">
+            <input type="checkbox" data-btn-perm="${bp.key}" ${checked ? "checked" : ""} />
+            <span>${bp.label}</span>
+          </label>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("memberNameInput").addEventListener("change", renderButtonPermissionsEditor);
+
+    document.getElementById("assignRankBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const name = document.getElementById("memberNameInput").value;
+      const rank = document.getElementById("rankSelect").value;
+      const mins = Math.max(0, Number(document.getElementById("tempExpiryMinutesInput").value || 0));
+      const accCfg = ACCOUNTS.find((a) => a.name === name);
+      const expiresAt = mins > 0 ? Date.now() + mins * 60000 : (accCfg ? accCfg.expiresAt : null);
+
+      state.ranks = [...(state.ranks || []).filter((r) => r.name !== name), { name, rank, expiresAt }];
+
+      const btnMap = {};
+      document.querySelectorAll("[data-btn-perm]").forEach((chk) => {
+        btnMap[chk.dataset.btnPerm] = chk.checked;
+      });
+
+      state.memberControls = state.memberControls || {};
+      state.memberControls[name] = {
+        readOnly: document.getElementById("readOnlyMemberChk").checked,
+        allowExport: document.getElementById("allowExportMemberChk").checked,
+        tempUntil: mins > 0 ? Date.now() + mins * 60000 : 0,
+        buttons: btnMap
+      };
+      logAction(session.name, `تحديث رتبة وصلاحيات ${name}`);
+      persist(true);
+    });
+
+    document.getElementById("sendLeakTrapBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const baseText = document.getElementById("leakMsgInput").value.trim();
+      if (!baseText) return;
+
+      const targets = ACCOUNTS.filter((a) => a.name !== session.name);
+      const copies = [];
+      state.directMessages = Array.isArray(state.directMessages) ? state.directMessages : [];
+
+      targets.forEach((acc, i) => {
+        const word = LEAK_WORDS[(i + Math.floor(Math.random() * LEAK_WORDS.length)) % LEAK_WORDS.length];
+        const num = Math.floor(10 + Math.random() * 89);
+        const token = `${word}-${num}`;
+        const msgText = `${baseText}\n[رمز: ${token}]`;
+        copies.push({ member: acc.name, token });
+        state.directMessages.push({
+          from: session.name,
+          to: acc.name,
+          text: msgText,
+          sealed: true,
+          time: new Date().toLocaleTimeString("ar-EG", { hour12: false })
+        });
+      });
+
+      state.leakTraps = [{
+        id: "lt_" + Date.now(),
+        baseText,
+        time: new Date().toLocaleString("ar-EG"),
+        copies
+      }, ...(state.leakTraps || [])].slice(0, 20);
+
+      document.getElementById("leakMsgInput").value = "";
+      logAction(session.name, "إرسال مصيدة تسريب بكود لكل عضو");
+      persist(true);
+    });
+
+    document.getElementById("checkLeakBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const q = document.getElementById("leakCheckInput").value.trim();
+      const resEl = document.getElementById("leakCheckResult");
+      if (!q) return;
+
+      for (const trap of (state.leakTraps || [])) {
+        for (const cp of (trap.copies || [])) {
+          if (q.includes(cp.token) || cp.token.includes(q)) {
+            resEl.style.color = "#fda4af";
+            resEl.textContent = `الكود (${cp.token}) خاص بالعضو: (${cp.member}) — البرقية: "${trap.baseText}"`;
+            return;
+          }
+        }
+      }
+      resEl.style.color = "#94a3b8";
+      resEl.textContent = "لا يوجد تطابق لهذا الكود.";
+    });
+
+    function renderLeakTrap() {
+      const box = document.getElementById("leaderLeakTrapBox");
+      const list = document.getElementById("leakRecordsList");
+      if (!box || !list) return;
+      if (!isLeader(session)) {
+        box.classList.add("hidden");
+        list.innerHTML = "";
+        return;
+      }
+      box.classList.remove("hidden");
+      const traps = state.leakTraps || [];
+      list.innerHTML = traps.slice(0, 5).map((t) => `
+        <div class="row-item" style="display:block;">
+          <div><strong>${t.baseText}</strong> <small>(${t.time})</small></div>
+          <div style="margin-top:6px;font-size:12px;color:#cbd5e1;">
+            ${(t.copies || []).map((c) => `• <strong>${c.member}:</strong> <code>${c.token}</code>`).join(" | ")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function updateLocalPresence() {
+      if (!session) delete onlineMap[clientId];
+      else onlineMap[clientId] = { name: session.name, role: session.role, status: session.status || "متاح", dev: deviceId };
+      if (channel) channel.postMessage({ type: "PRESENCE", clientId, info: onlineMap[clientId] || null });
+      renderPresence();
+    }
+
+    liveStatusSelect.addEventListener("change", () => {
+      if (!session) return;
+      session.status = liveStatusSelect.value;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      updateLocalPresence();
+      if (presenceRef) presenceRef.update({ status: session.status });
+    });
+
+    const msgInput = document.getElementById("msgInput");
+    let typingTimer = null;
+    msgInput.addEventListener("input", () => {
+      if (!session) return;
+      if (typingRef) typingRef.set({ name: session.name, at: Date.now() });
+      else {
+        typingMap[clientId] = { name: session.name, at: Date.now() };
+        if (channel) channel.postMessage({ type: "TYPING", clientId, info: typingMap[clientId] });
+        renderTyping();
+      }
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => {
+        if (typingRef) typingRef.remove();
+        else {
+          delete typingMap[clientId];
+          if (channel) channel.postMessage({ type: "TYPING", clientId, info: null });
+          renderTyping();
+        }
+      }, 1500);
+    });
+
+    window.setReply = function(sender, text) {
+      replyToMsg = { sender, text: text.slice(0, 65) };
+      const bar = document.getElementById("replyPreviewBar");
+      bar.classList.remove("hidden");
+      bar.innerHTML = `رد على <strong>${sender}</strong>: ${replyToMsg.text} <button type="button" class="mini-btn" onclick="clearReply()">إلغاء</button>`;
+    };
+
+    window.clearReply = function() {
+      replyToMsg = null;
+      document.getElementById("replyPreviewBar").classList.add("hidden");
+    };
+
+    window.revealSpoiler = function(el, encoded) {
+      el.textContent = decodeURIComponent(encoded);
+      el.classList.add("open");
+    };
+
+    window.auditFileOpen = function(fileTitle) {
+      if (!session) return;
+      state.fileAccessLogs = [{
+        file: fileTitle,
+        by: session.name,
+        time: new Date().toLocaleString("ar-EG")
+      }, ...(state.fileAccessLogs || [])].slice(0, 50);
+      logAction(session.name, `فتح/تحميل ملف: ${fileTitle}`);
+      persist(true);
+    };
+
+    function sendMsg() {
+      if (!session || !canUseButton("sendMsgBtn")) return;
+      const isAdmin = isLeader(session);
+      const ctrl = getMemberCtrl(session.name);
+      if ((state.chatLocked || ctrl.readOnly) && !isAdmin) return;
+      const text = msgInput.value.trim();
+      if (!text) return;
+
+      if (applyScreenCommand(text, session.name, isAdmin)) {
+        msgInput.value = "";
+        clearReply();
+        return;
+      }
+
+      const type = (isAdmin && document.getElementById("msgTypeSelect").value === "urgent") ? "urgent" : "normal";
+      const spoiler = document.getElementById("msgSecretSelect").value === "spoiler";
+      const sealed = isAdmin && document.getElementById("msgSealSelect")?.value === "sealed";
+
+      state.messages = [...(state.messages || []), {
+        id: Date.now(),
+        sender: session.name,
+        rank: getUserRank(session.name),
+        type,
+        spoiler,
+        sealed,
+        replyTo: replyToMsg,
+        text,
+        time: new Date().toLocaleTimeString("ar-EG", { hour12: false })
+      }].slice(-120);
+
+      msgInput.value = "";
+      clearReply();
+      recordActivityHour(session.name);
+      playChime(type === "urgent" ? 880 : 620);
+      persist(true);
+    }
+
+    document.getElementById("sendMsgBtn").addEventListener("click", sendMsg);
+    msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+    });
+
+    document.getElementById("dangerTriggerBtn").addEventListener("click", () => {
+      if (isLeader(session)) applyScreenCommand("خطر", session.name, true);
+    });
+    document.getElementById("safeTriggerBtn").addEventListener("click", () => {
+      if (isLeader(session)) applyScreenCommand("أمان", session.name, true);
+    });
+    document.getElementById("summonBtn").addEventListener("click", () => {
+      if (isLeader(session)) applyScreenCommand("استدعاء: نداء عاجل من القائد الأعلى", session.name, true);
+    });
+    document.getElementById("lockdownBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.chatLocked = !state.chatLocked;
+      logAction(session.name, state.chatLocked ? "تجميد الشات" : "فك تجميد الشات");
+      persist(true);
+    });
+    document.getElementById("pinMsgBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const t = msgInput.value.trim();
+      if (!t) return;
+      state.pinnedAnnouncement = t;
+      msgInput.value = "";
+      persist(true);
+    });
+    document.getElementById("clearChatBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.messages = [];
+      logAction(session.name, "مسح برقيات الشات");
+      persist(true);
+    });
+
+    function ensureMap() {
+      if (opsMapInstance || typeof L === "undefined") return;
+      const el = document.getElementById("opsMap");
+      if (!el) return;
+      opsMapInstance = L.map("opsMap").setView([30.032021, 31.110449], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(opsMapInstance);
+      opsMapLayerGroup = L.layerGroup().addTo(opsMapInstance);
+      opsMapInstance.on("click", (e) => {
+        if (session && isLeader(session)) {
+          document.getElementById("opPointCoordsInput").value = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+        }
+      });
+    }
+
+    document.getElementById("shareLocationBtn").addEventListener("click", () => {
+      if (!session || !canUseButton("shareLocationBtn") || !navigator.geolocation) return;
+      document.getElementById("mapStatusText").textContent = "جاري التقاط موقعك الحي...";
+      if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
+      geoWatchId = navigator.geolocation.watchPosition((pos) => {
+        state.mapLocations[session.name] = {
+          name: session.name,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          time: new Date().toLocaleTimeString("ar-EG", { hour12: false })
+        };
+        document.getElementById("mapStatusText").textContent = `بث نشط: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+        persist(true);
+      }, () => {
+        document.getElementById("mapStatusText").textContent = "تعذر تحديد الموقع؛ فعّل GPS.";
+      }, { enableHighAccuracy: true });
+    });
+
+    document.getElementById("stopLocationBtn").addEventListener("click", () => {
+      if (geoWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(geoWatchId);
+        geoWatchId = null;
+      }
+      if (session && state.mapLocations) {
+        delete state.mapLocations[session.name];
+        persist(true);
+      }
+      document.getElementById("mapStatusText").textContent = "تم إيقاف البث.";
+    });
+
+    document.getElementById("addOpPointBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const title = document.getElementById("opPointTitleInput").value.trim();
+      const parts = document.getElementById("opPointCoordsInput").value.trim().split(/[,،\s]+/).map(Number).filter((n) => !Number.isNaN(n));
+      if (!title || parts.length < 2) return;
+      state.mapPoints = [{ title, lat: parts[0], lng: parts[1] }, ...(state.mapPoints || [])];
+      document.getElementById("opPointTitleInput").value = "";
+      document.getElementById("opPointCoordsInput").value = "";
+      persist(true);
+    });
+
+    function renderMap() {
+      const list = document.getElementById("mapMarkersList");
+      const locs = Object.values(state.mapLocations || {});
+      const pts = state.mapPoints || [];
+      if (list) {
+        list.innerHTML = [
+          ...locs.map((u) => `<div class="row-item"><div><strong>${u.name}</strong><br/><small>${u.lat.toFixed(5)}, ${u.lng.toFixed(5)} • ${u.time}</small></div></div>`),
+          ...pts.map((p) => `<div class="row-item"><div><strong>نقطة: ${p.title}</strong><br/><small>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</small></div></div>`)
+        ].join("") || "<small>لا توجد مواقع أو نقاط بعد.</small>";
+      }
+      if (opsMapInstance && opsMapLayerGroup) {
+        opsMapLayerGroup.clearLayers();
+        const bounds = [];
+        locs.forEach((u) => {
+          L.circleMarker([u.lat, u.lng], { radius: 8, color: "#10b981", fillOpacity: 0.85 }).bindPopup(u.name).addTo(opsMapLayerGroup);
+          bounds.push([u.lat, u.lng]);
+        });
+        pts.forEach((p) => {
+          L.circleMarker([p.lat, p.lng], { radius: 8, color: "#0ea5e9", fillOpacity: 0.85 }).bindPopup(`نقطة: ${p.title}`).addTo(opsMapLayerGroup);
+          bounds.push([p.lat, p.lng]);
+        });
+        if (bounds.length) opsMapInstance.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
+      }
+    }
+
+    const dmTargetSelect = document.getElementById("dmTargetSelect");
+    dmTargetSelect.addEventListener("change", renderDMs);
+    document.getElementById("sendDmBtn").addEventListener("click", () => {
+      if (!session || !canUseButton("sendDmBtn")) return;
+      const to = dmTargetSelect.value;
+      const text = document.getElementById("dmInput").value.trim();
+      if (!to || !text) return;
+      state.directMessages = [...(state.directMessages || []), {
+        from: session.name,
+        to,
+        text,
+        sealed: isLeader(session),
+        time: new Date().toLocaleTimeString("ar-EG", { hour12: false })
+      }].slice(-150);
+      document.getElementById("dmInput").value = "";
+      persist(true);
+    });
+
+    function renderDMs() {
+      if (!session) return;
+      const prev = dmTargetSelect.value;
+      const others = ACCOUNTS.filter((a) => a.name !== session.name);
+      dmTargetSelect.innerHTML = others.map((a) => `<option value="${a.name}">${a.name}</option>`).join("");
+      if (prev && others.some((a) => a.name === prev)) dmTargetSelect.value = prev;
+      const peer = dmTargetSelect.value;
+      const box = document.getElementById("dmChatBox");
+      const list = (state.directMessages || []).filter((m) => (m.from === session.name && m.to === peer) || (m.from === peer && m.to === session.name));
+      box.innerHTML = list.map((m) => `
+        <div class="msg-card">
+          <div class="msg-head">
+            <span class="msg-sender">${m.from} ${m.sealed ? '<span class="leader-seal">ختم القائد</span>' : ""}</span>
+            <span>${m.time || ""}</span>
+          </div>
+          <div class="msg-body">${m.text}</div>
+        </div>
+      `).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById("grantFileAccessBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const target = document.getElementById("grantMemberSelect").value;
+      state.fileGrants = Array.from(new Set([...(state.fileGrants || []), target]));
+      persist(true);
+    });
+
+    document.getElementById("revokeFileAccessBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const target = document.getElementById("grantMemberSelect").value;
+      state.fileGrants = (state.fileGrants || []).filter((x) => x !== target);
+      persist(true);
+    });
+
+    document.getElementById("addFileBtn").addEventListener("click", () => {
+      if (!hasFilePermission(session) || !canUseButton("addFileBtn")) return;
+      const inp = document.getElementById("fileUploadInput");
+      const title = document.getElementById("fileTitleInput").value.trim();
+      const file = inp.files && inp.files[0];
+      if (file) {
+        if (file.size > 1500000) { alert("الحد الأقصى 1.5 ميجا."); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.files = [{ title: title || file.name, mime: file.type, dataUrl: reader.result, by: session.name }, ...(state.files || [])].slice(0, 20);
+          inp.value = "";
+          document.getElementById("fileTitleInput").value = "";
+          logAction(session.name, `إضافة ملف: ${title || file.name}`);
+          persist(true);
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+      if (!title) return;
+      state.files = [{ title, by: session.name }, ...(state.files || [])].slice(0, 20);
+      document.getElementById("fileTitleInput").value = "";
+      persist(true);
+    });
+
+    async function runCommanderBot(mode) {
+      const outEl = document.getElementById("botOutputBox");
+      const promptText = document.getElementById("botPromptInput").value.trim();
+
+      if (mode === "summarize") {
+        if (!canUseButton("botSummarizeBtn")) return;
+        const lines = (state.messages || []).slice(-8);
+        outEl.textContent = lines.length
+          ? `ملخص آخر ${lines.length} برقيات:\n` + lines.map((x) => `• ${x.sender}: ${x.text}`).join("\n")
+          : "لا توجد برقيات كافية لتلخيصها حالياً.";
+      } else if (mode === "commands") {
+        if (!canUseButton("botCommandsBtn")) return;
+        outEl.textContent = `أوامر جاهزة للنسخ أو الإرسال:\n• خطر\n• أمان\n• رادار\n• استدعاء: ${promptText || "تجمع فوري في غرفة العمليات"}`;
+      } else {
+        outEl.textContent = `رد المساعد على (${promptText || "استفسار العضو"}):\nالتزم بالتعليمات المثبتة، وراجع خريطة الرصد لنقاط العمليات، وتواصل عبر القناة الخاصة عند الحاجة.`;
+      }
+    }
+
+    document.getElementById("botSummarizeBtn").addEventListener("click", () => runCommanderBot("summarize"));
+    document.getElementById("botCommandsBtn").addEventListener("click", () => runCommanderBot("commands"));
+    document.getElementById("botAnswerBtn").addEventListener("click", () => runCommanderBot("answer"));
+
+    document.getElementById("toggleAlertBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.alertActive = !state.alertActive;
+      if (!state.alertActive) state.glitchActive = false;
+      if (state.alertActive) playAlarm();
+      logAction(session.name, `تبديل الإنذار إلى ${state.alertActive ? "نشط" : "متوقف"}`);
+      persist(true);
+    });
+
+    document.getElementById("toggleGlitchBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.glitchActive = !state.glitchActive;
+      logAction(session.name, "تبديل التشويش");
+      persist(true);
+    });
+
+    document.getElementById("freezeNonLeadersBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.freezeAllNonLeaders = !state.freezeAllNonLeaders;
+      logAction(session.name, state.freezeAllNonLeaders ? "تجميد كل الحسابات غير القائد" : "فك تجميد الحسابات");
+      persist(true);
+    });
+
+    document.getElementById("denyAllSessionsBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.denyAllStamp = Date.now();
+      logAction(session.name, "تنفيذ إنكار الكل وطرد جميع الجلسات");
+      persist(true);
+    });
+
+    document.getElementById("instantLockAccountBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      const targetName = document.getElementById("instantLockTargetSelect").value;
+      if (!targetName) return;
+      if (isAccountLockedInstant(targetName)) {
+        state.lockedAccounts = (state.lockedAccounts || []).filter((x) => x !== targetName);
+        logAction(session.name, `فك الإغلاق الفوري عن ${targetName}`);
+      } else {
+        state.lockedAccounts = Array.from(new Set([...(state.lockedAccounts || []), targetName]));
+        logAction(session.name, `إغلاق فوري للحساب ${targetName}`);
+      }
+      persist(true);
+    });
+
+    document.getElementById("clearIntrudersBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.intruderLogs = [];
+      persist(true);
+    });
+
+    document.getElementById("clearLoginAttemptsBtn").addEventListener("click", () => {
+      if (!isLeader(session)) return;
+      state.loginAttempts = [];
+      persist(true);
+    });
+
+    document.getElementById("selfDestructBtn").addEventListener("click", async () => {
+      if (!isLeader(session)) return;
+      const admin = ACCOUNTS.find((a) => a.id === "admin");
+      const val = document.getElementById("selfDestructPassInput").value.trim();
+      const ok = await verifyAccountKey(admin, val, "_k");
+      if (!ok) {
+        alert("كلمة السر للقائد الأعلى غير صحيحة.");
+        return;
+      }
+      state = {
+        ...cloneInit(),
+        messages: [],
+        directMessages: [],
+        files: [],
+        destroyed: true,
+        destroyedAt: new Date().toLocaleString("ar-EG")
+      };
+      document.getElementById("selfDestructPassInput").value = "";
+      detachSessionRefs();
+      session = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      persist(true);
+      syncViews();
+    });
+
+    document.getElementById("soundToggleBtn").addEventListener("click", (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? "الصوت" : "مكتوم";
+    });
+
+    function renderPresence() {
+      const entries = Object.entries(onlineMap || {}).filter(([id]) => id !== clientId || session);
+      const count = Math.max(new Set(entries.map(([, u]) => u.name)).size, session ? 1 : 0);
+      document.getElementById("onlineCountBadge").textContent = `المتصلون: ${count}`;
+      document.getElementById("onlineUsersList").innerHTML = ACCOUNTS.map((acc) => {
+        const active = entries.find(([, u]) => u.name === acc.name);
+        const on = Boolean(active) || (session && session.name === acc.name);
+        const rank = getUserRank(acc.name);
+        const st = on ? ((active && active[1].status) || (session && session.status) || "متاح") : "غير متصل";
+        const dot = !on ? "offline" : (st === "في مهمة" ? "mission" : (st === "مشغول" ? "busy" : "available"));
+        return `
+          <div class="row-item">
+            <div><span class="dot ${dot}"></span><strong>${acc.name}</strong> <small>(${st})</small></div>
+            <span class="badge ${getRankClass(rank)}">${rank}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderTyping() {
+      const typers = Object.entries(typingMap || {})
+        .filter(([id, info]) => id !== clientId && info && (Date.now() - (info.at || Date.now()) < 5000))
+        .map(([, info]) => info.name);
+      document.getElementById("typingBar").textContent = typers.length ? `${typers.join(" و ")} يكتب برقية...` : "";
+    }
+
+    function startRadar() {
+      const c = document.getElementById("tacticalRadarCanvas");
+      if (!c) return;
+      const ctx = c.getContext("2d");
+      const cx = c.width / 2, cy = c.height / 2, r = cx - 8;
+      function draw() {
+        radarAngle = (radarAngle + (state.alertActive ? 0.045 : 0.02)) % (Math.PI * 2);
+        const rgb = state.alertActive ? "225,29,72" : "16,185,129";
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = `rgba(${rgb},0.35)`;
+        [0.33, 0.66, 1].forEach((k) => { ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, Math.PI * 2); ctx.stroke(); });
+        ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
+        ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(radarAngle) * r, cy + Math.sin(radarAngle) * r); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fillStyle = `rgb(${rgb})`; ctx.fill();
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+    }
+
+    function renderAll() {
+      if (!session) return;
+      const isAdmin = isLeader(session);
+      const rank = getUserRank(session.name);
+      const canFiles = hasFilePermission(session);
+      const ctrl = getMemberCtrl(session.name);
+      const canExport = isAdmin || ctrl.allowExport;
+
+      document.body.classList.toggle("no-copy", !canExport);
+      document.body.classList.toggle("alarm-flash", Boolean(state.alertActive));
+      document.body.classList.toggle("glitch-mode", Boolean(state.glitchActive));
+      document.getElementById("alertBanner").classList.toggle("hidden", !state.alertActive);
+      document.getElementById("lockdownBanner").classList.toggle("hidden", !state.chatLocked);
+      document.getElementById("readOnlyBanner").classList.toggle("hidden", !(ctrl.readOnly && !isAdmin));
+
+      msgInput.disabled = (Boolean(state.chatLocked) || (ctrl.readOnly && !isAdmin)) && !isAdmin;
+      document.getElementById("sendMsgBtn").disabled = ((Boolean(state.chatLocked) || (ctrl.readOnly && !isAdmin)) && !isAdmin) || !canUseButton("sendMsgBtn");
+      document.getElementById("shareLocationBtn").disabled = !canUseButton("shareLocationBtn");
+      document.getElementById("sendDmBtn").disabled = !canUseButton("sendDmBtn");
+      document.getElementById("addFileBtn").disabled = !canUseButton("addFileBtn");
+      document.getElementById("botSummarizeBtn").disabled = !canUseButton("botSummarizeBtn");
+      document.getElementById("botCommandsBtn").disabled = !canUseButton("botCommandsBtn");
+
+      const devBanner = document.getElementById("newDeviceBanner");
+      if (isAdmin && state.lastNewDeviceAlert) {
+        devBanner.classList.remove("hidden");
+        devBanner.textContent = `تنبيه دخول وتوقيع صوتي: (${state.lastNewDeviceAlert.account}) من (${state.lastNewDeviceAlert.device}) في (${state.lastNewDeviceAlert.time})`;
+      } else {
+        devBanner.classList.add("hidden");
+      }
+
+      const twoFaBanner = document.getElementById("twoFaBanner");
+      if (isAdmin && state.lastTwoFaNotice) {
+        twoFaBanner.classList.remove("hidden");
+        twoFaBanner.textContent = `كود التحقق بخطوتين للحساب (${state.lastTwoFaNotice.account}): ${state.lastTwoFaNotice.code} — (${state.lastTwoFaNotice.time})`;
+      } else {
+        twoFaBanner.classList.add("hidden");
+      }
+
+      const pinEl = document.getElementById("pinnedBanner");
+      if (state.pinnedAnnouncement) {
+        pinEl.classList.remove("hidden");
+        pinEl.textContent = `تعميم مثبت: ${state.pinnedAnnouncement}`;
+      } else pinEl.classList.add("hidden");
+
+      const badge = document.getElementById("roleBadge");
+      badge.textContent = `${session.name} — ${rank}`;
+      badge.className = "badge " + getRankClass(rank);
+      document.getElementById("leaderTopSeal")?.classList.toggle("hidden", !isAdmin);
+
+      ["adminMapPointForm", "msgTypeSelect", "msgSealSelect", "dangerTriggerBtn", "safeTriggerBtn", "summonBtn", "lockdownBtn", "pinMsgBtn", "clearChatBtn", "adminFileGrantsBox"]
+        .forEach((id) => document.getElementById(id)?.classList.toggle("hidden", !isAdmin));
+      document.getElementById("lockdownBtn").textContent = state.chatLocked ? "فك التجميد" : "تجميد الشات";
+      document.getElementById("freezeNonLeadersBtn").textContent = state.freezeAllNonLeaders ? "فك تجميد غير القائد" : "تجميد كل غير القائد";
+
+      ["ranksLockNotice", "secLockNotice"].forEach((id) => document.getElementById(id)?.classList.toggle("hidden", isAdmin));
+      ["adminRankControls", "adminSecControls"].forEach((id) => document.getElementById(id)?.classList.toggle("hidden", !isAdmin));
+
+      document.getElementById("filesAccessBanner").classList.toggle("hidden", canFiles);
+      document.getElementById("filesAuthorizedWorkspace").classList.toggle("hidden", !canFiles);
+
+      const nonAdmin = ACCOUNTS.filter((a) => a.id !== "admin");
+      const gSel = document.getElementById("grantMemberSelect");
+      const prevG = gSel.value;
+      gSel.innerHTML = nonAdmin.map((a) => `<option value="${a.name}">${a.name}</option>`).join("");
+      if (prevG && nonAdmin.some((a) => a.name === prevG)) gSel.value = prevG;
+      document.getElementById("grantedMembersList").textContent = (state.fileGrants || []).length
+        ? `المصرح لهم: ${(state.fileGrants || []).join("، ")}`
+        : "المصرح لهم: القائد الأعلى فقط.";
+
+      const lockSel = document.getElementById("instantLockTargetSelect");
+      const prevLock = lockSel.value;
+      lockSel.innerHTML = nonAdmin.map((a) => `<option value="${a.name}">${a.name} ${isAccountLockedInstant(a.name) ? "(مغلق)" : ""}</option>`).join("");
+      if (prevLock && nonAdmin.some((a) => a.name === prevLock)) lockSel.value = prevLock;
+
+      const chatBox = document.getElementById("chatBox");
+      chatBox.innerHTML = (state.messages || []).map((m) => {
+        const body = m.spoiler
+          ? `<span class="spoiler-box" onclick="revealSpoiler(this, '${encodeURIComponent(m.text)}')">برقية مخفية — اضغط للعرض</span>`
+          : m.text;
+        const sealBadge = (m.sealed || m.rank === "قائد أعلى")
+          ? '<span class="leader-seal">ختم القائد</span>'
+          : "";
+        return `
+          <div class="msg-card ${m.type === "urgent" ? "urgent" : ""}">
+            <div class="msg-head">
+              <span class="msg-sender">${m.sender} <span class="badge ${getRankClass(m.rank || "عضو")}">${m.rank || "عضو"}</span> ${sealBadge}</span>
+              <span>${m.type === "urgent" ? "عاجل • " : ""}${m.time || ""}</span>
+            </div>
+            ${m.replyTo ? `<div class="reply-quote">رد على ${m.replyTo.sender}: ${m.replyTo.text}</div>` : ""}
+            <div class="msg-body">${body}</div>
+            <div class="msg-actions">
+              <button type="button" class="mini-btn" onclick='setReply(${JSON.stringify(m.sender)}, ${JSON.stringify(m.text)})'>رد</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      const mSel = document.getElementById("memberNameInput");
+      const prevM = mSel.value;
+      mSel.innerHTML = ACCOUNTS.map((a) => `<option value="${a.name}">${a.name}</option>`).join("");
+      if (prevM) mSel.value = prevM;
+      if (isAdmin) renderButtonPermissionsEditor();
+
+      document.getElementById("ranksList").innerHTML = (state.ranks || []).map((r) => {
+        const expText = r.expiresAt ? ` • ينتهي: ${new Date(r.expiresAt).toLocaleDateString("ar-EG")}` : "";
+        return `<div class="row-item"><strong>${r.name}</strong><small>${expText}</small><span class="badge ${getRankClass(getUserRank(r.name))}">${getUserRank(r.name)}</span></div>`;
+      }).join("");
+
+      document.getElementById("filesList").innerHTML = canFiles
+        ? ((state.files || []).map((f) => `
+            <div class="row-item">
+              <div>
+                <strong>${f.title}</strong> <small>(${f.by || ""})</small>
+                ${(f.mime || "").startsWith("image/") && f.dataUrl ? `<img class="file-preview-img" src="${f.dataUrl}" alt="${f.title}" />` : ""}
+              </div>
+              ${(f.dataUrl && canExport) ? `<a class="badge" href="${f.dataUrl}" download="${f.title}" onclick="auditFileOpen(${JSON.stringify(f.title)})">تحميل</a>` : `<small>${canExport ? "" : "التحميل مقيد"}</small>`}
+            </div>
+          `).join("") || "<small>لا توجد ملفات.</small>")
+        : "";
+
+      document.getElementById("lastTenActionsList").innerHTML = (state.recentActions || []).length
+        ? (state.recentActions || []).slice(0, 10).map((act) => `<div class="row-item"><div><strong>${act.actor}</strong>: ${act.action}</div><small>${act.time}</small></div>`).join("")
+        : "<small>لا توجد أفعال مسجلة بعد.</small>";
+
+      const heatObj = state.activityHeatmap || {};
+      const heatRows = Object.entries(heatObj).map(([accName, hours]) => {
+        const topHrs = Object.entries(hours || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h, c]) => `${h}:00 (${c})`).join("، ");
+        return `<div class="row-item"><strong>${accName}</strong><small>${topHrs || "لا نشاط"}</small></div>`;
+      });
+      document.getElementById("activityHeatmapList").innerHTML = heatRows.length ? heatRows.join("") : "<small>لا توجد بيانات نشاط بعد.</small>";
+
+      document.getElementById("fileAccessAuditList").innerHTML = (state.fileAccessLogs || []).length
+        ? (state.fileAccessLogs || []).slice(0, 15).map((fl) => `<div class="row-item"><div><strong>${fl.file}</strong> — فتحه: ${fl.by}</div><small>${fl.time}</small></div>`).join("")
+        : "<small>لا توجد سجلات فتح ملفات بعد.</small>";
+
+      document.getElementById("unauthorizedSectionAlertsList").innerHTML = (state.unauthorizedLogs || []).length
+        ? (state.unauthorizedLogs || []).slice(0, 15).map((ul) => `<div class="row-item"><div><strong>${ul.account}</strong> حاول فتح قسم (${ul.section})</div><small>${ul.time}</small></div>`).join("")
+        : "<small>لا توجد محاولات دخول غير مصرح بها.</small>";
+
+      const attemptsListEl = document.getElementById("loginAttemptsLogList");
+      if (attemptsListEl) {
+        if (!isAdmin) {
+          attemptsListEl.innerHTML = "<small>صلاحية القائد الأعلى فقط.</small>";
+        } else {
+          attemptsListEl.innerHTML = (state.loginAttempts || []).length
+            ? (state.loginAttempts || []).slice(0, 25).map((a) => `
+                <div class="row-item">
+                  <div>
+                    <strong>${a.account || ""}</strong> — <span class="badge">${a.status || ""}</span><br/>
+                    <small>حالة كلمة السر: <code>${a.passwordUsed || ""}</code></small><br/>
+                    <small>الجهاز: ${a.device || ""} • ${a.time || ""}</small>
+                  </div>
+                </div>
+              `).join("")
+            : "<small>لا توجد محاولات دخول مسجلة بعد.</small>";
+        }
+      }
+
+      document.getElementById("intruderLogList").innerHTML = (state.intruderLogs || []).length
+        ? (state.intruderLogs || []).map((l) => `<div class="row-item"><div>${l.account || ""} — ${l.device || ""}<br/><small>${l.time || ""}</small></div></div>`).join("")
+        : "<small>لا توجد محاولات مسجلة.</small>";
+
+      const radarLbl = document.getElementById("radarStateLabel");
+      if (radarLbl) {
+        radarLbl.textContent = state.alertActive ? "خطر نشط" : (state.glitchActive ? "تشويش" : "مستقر");
+        radarLbl.style.color = state.alertActive ? "#fb7185" : "#34d399";
+      }
+      document.getElementById("radarMsgCount").textContent = String((state.messages || []).length);
+
+      renderApprovalsTab();
+      renderLeakTrap();
+      renderMap();
+      renderPresence();
+      renderTyping();
+      renderDMs();
+    }
+
+    startRadar();
+    initCloud();
+    evaluatePendingStatus();
+    syncViews();
+    if (session && !state.destroyed && !localStorage.getItem(INTRUDER_LOCK_KEY)) {
+      liveStatusSelect.value = session.status || "متاح";
+      updateLocalPresence();
+      renderAll();
+    }
+  </script>
+</body>
+</html>
+:root {
+  --bg-ops: #04070d;
+  --panel-ops: #0a101d;
+  --panel-ops-2: #0f182b;
+  --line-ops: #1c2b45;
+  --line-bright: #2b456e;
+  --txt-ops: #e6edf7;
+  --muted-ops: #8899b3;
+  --signal-cyan: #22d3ee;
+  --signal-red: #f43f5e;
+  --signal-green: #10b981;
+  --signal-amber: #f59e0b;
+}
+
+body.ops-theme {
+  background-color: var(--bg-ops);
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: var(--txt-ops);
+}
+
+.ops-card {
+  background: var(--panel-ops);
+  border: 1px solid var(--line-ops);
+  border-top: 2px solid var(--signal-cyan);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+.ops-card.alert-mode {
+  border-top-color: var(--signal-red);
+  box-shadow: 0 0 24px rgba(244, 63, 94, 0.22);
+}
+
+.ops-stamp {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--signal-red);
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  background: rgba(244, 63, 94, 0.1);
+  border-radius: 4px;
+}
+
+.ops-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--muted-ops);
+  background: var(--panel-ops-2);
+  border: 1px solid var(--line-ops);
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+:root {
+  --intel-bg: #03060c;
+  --intel-surface: #09101d;
+  --intel-surface-2: #0e172a;
+  --intel-line: #1a2942;
+  --intel-line-hi: #2b4c7e;
+  --intel-text: #eef4fb;
+  --intel-sub: #7f93b0;
+  --intel-cyan: #06b6d4;
+  --intel-crimson: #f43f5e;
+  --intel-emerald: #10b981;
+  --intel-amber: #f59e0b;
+}
+
+body.intel-command {
+  background-color: var(--intel-bg);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.08), transparent 45%),
+    linear-gradient(to right, rgba(26, 41, 66, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(26, 41, 66, 0.35) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+  color: var(--intel-text);
+}
+
+.intel-telemetry-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .intel-telemetry-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.intel-pane {
+  background: var(--intel-surface);
+  border: 1px solid var(--intel-line);
+  border-left: 3px solid var(--intel-cyan);
+  border-radius: 8px;
+  padding: 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+}
+
+.intel-pane.threat-elevated {
+  border-left-color: var(--intel-crimson);
+  box-shadow: 0 0 28px rgba(244, 63, 94, 0.22);
+}
+
+.intel-classification {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  border-radius: 4px;
+}
+
+.intel-mono-readout {
+  font-family: "Courier New", Consolas, monospace;
+  font-size: 12px;
+  color: var(--intel-cyan);
+  background: var(--intel-surface-2);
+  border: 1px solid var(--intel-line);
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+.intel-meter-track {
+  width: 100%;
+  height: 7px;
+  background: var(--intel-surface-2);
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--intel-line);
+}
+
+.intel-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--intel-cyan), var(--intel-crimson));
+}
